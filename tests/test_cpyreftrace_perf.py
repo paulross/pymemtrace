@@ -8,6 +8,7 @@ import random
 import string
 import sys
 import tempfile
+import threading
 import time
 import typing
 
@@ -54,7 +55,7 @@ def reference_tracing_push_pop_to_list(
 @pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
 @pytest.mark.parametrize(
     # Test parameters
-    ', count, min_size, max_size',
+    'count, min_size, max_size',
     (
             (
                     # Test parameters
@@ -141,42 +142,121 @@ def test_reference_tracing_performance_single_threaded(
         # print(' file_0_data DONE '.center(75, '-'))
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
+@pytest.mark.parametrize(
+    # Test parameters
+    'num_threads, count, min_size, max_size',
+    (
+            (
+                    # Test parameters
+                    1, 64, 1 << 16, 1 << 16
+            ),
+    )
+)
+def test_reference_tracing_baseline_performance_multi_threaded(
+        num_threads, count, min_size, max_size
+):
+    """Tests baseline with no Reference Tracing."""
+    # print('test_reference_tracing_baseline_performance_multi_threaded()')
+    threads = []
+    for i in range(num_threads):
+        threads.append(
+            threading.Thread(
+                target=reference_tracing_push_pop_to_list,
+                args=(None, f'Thread-{chr(i + 65)}', count, min_size, max_size),
+            ),
+        ),
+    time_start = time.perf_counter()
+    # Start each thread
+    for t in threads:
+        t.start()
+        # print(f'Started thread ident={t.ident}')
+    # Wait for all threads to finish
+    for t in threads:
+        # print(f'Joining thread ident={t.ident}')
+        t.join()
+    time_exec = time.perf_counter() - time_start
+    print(
+        f'Baseline:'
+        f' Time: {time_exec:10.6f} (s)'
+        f' num_threads {num_threads:2d}'
+        f' count {count:2d}'
+        f' min_size {min_size}'
+        f' max_size {max_size}'
+    )
+
+
 if __name__ == '__main__':
     print('START')
-    # Baseline performance, no reference tracing.
-    for args in [
-        (
-                # Test parameters
-                64, 1 << 16, 1 << 16
-        ),
-    ]:
-        test_reference_tracing_baseline_performance_single_threaded(*args)
+    # # Baseline performance, single threaded, no reference tracing.
+    # for args in [
+    #     (
+    #             # Test parameters
+    #             64, 1 << 16, 1 << 16
+    #     ),
+    # ]:
+    #     test_reference_tracing_baseline_performance_single_threaded(*args)
+    # # Performance with a profiler
+    # for args in [
+    #     (
+    #             # Profiler parameters
+    #             True, None, None, None,
+    #             # Test parameters
+    #             64, 1 << 16, 1 << 16
+    #     ),
+    #     (
+    #             # Profiler parameters
+    #             False, None, None, None,
+    #             # Test parameters
+    #             64, 1 << 16, 1 << 16
+    #     ),
+    #     (
+    #             # Profiler parameters
+    #             False, None, ['StringAndTime', ], None,
+    #             # Test parameters
+    #             64, 1 << 16, 1 << 16
+    #     ),
+    #     (
+    #             # Profiler parameters
+    #             False, None, ['StringAndTime', ], -1,
+    #             # Test parameters
+    #             64, 1 << 16, 1 << 16
+    #     ),
+    # ]:
+    #     test_reference_tracing_performance_single_threaded(*args)
 
+    # Baseline performance, multi threaded, no reference tracing.
     for args in [
         (
-                # Profiler parameters
-                True, None, None, None,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                1, 64, 1 << 16, 1 << 16
         ),
         (
-                # Profiler parameters
-                False, None, None, None,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                2, 32, 1 << 16, 1 << 16
         ),
         (
-                # Profiler parameters
-                False, None, ['StringAndTime', ], None,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                4, 16, 1 << 16, 1 << 16
         ),
         (
-                # Profiler parameters
-                False, None, ['StringAndTime', ], -1,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                8, 8, 1 << 16, 1 << 16
+        ),
+        (
+                # Test parameters
+                16, 4, 1 << 16, 1 << 16
+        ),
+        (
+                # Test parameters
+                32, 2, 1 << 16, 1 << 16
+        ),
+        (
+                # Test parameters
+                64, 1, 1 << 16, 1 << 16
         ),
     ]:
-        test_reference_tracing_performance_single_threaded(*args)
+        test_reference_tracing_baseline_performance_multi_threaded(*args)
+
     print('FINISH')
