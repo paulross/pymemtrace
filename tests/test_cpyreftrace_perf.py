@@ -53,6 +53,34 @@ def reference_tracing_push_pop_to_list(
 @pytest.mark.slow
 @pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
 @pytest.mark.parametrize(
+    # Test parameters
+    ', count, min_size, max_size',
+    (
+            (
+                    # Test parameters
+                    64, 1 << 16, 1 << 16
+            ),
+    )
+)
+def test_reference_tracing_baseline_performance_single_threaded(
+        count, min_size, max_size
+):
+    """Tests baseline with no Reference Tracing."""
+    time_start = time.perf_counter()
+    reference_tracing_push_pop_to_list(None, 'Main Thread', count, min_size, max_size)
+    time_exec = time.perf_counter() - time_start
+    print(
+        f'Baseline:'
+        f' Time: {time_exec:10.6f} (s)'
+        f' count {count}'
+        f' min_size {min_size}'
+        f' max_size {max_size}'
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
+@pytest.mark.parametrize(
     # Profiler parameters
     'include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit'
     # Test parameters
@@ -111,34 +139,6 @@ def test_reference_tracing_performance_single_threaded(
         # for line in file_data.split(b'\n'):
         #     print(line)
         # print(' file_0_data DONE '.center(75, '-'))
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
-@pytest.mark.parametrize(
-    # Test parameters
-    ', count, min_size, max_size',
-    (
-            (
-                    # Test parameters
-                    64, 1 << 16, 1 << 16
-            ),
-    )
-)
-def test_reference_tracing_baseline_performance_single_threaded(
-        count, min_size, max_size
-):
-    """Tests baseline with no Reference Tracing."""
-    time_start = time.perf_counter()
-    reference_tracing_push_pop_to_list(None, 'Main Thread', count, min_size, max_size)
-    time_exec = time.perf_counter() - time_start
-    print(
-        f'Baseline:'
-        f' Time: {time_exec:10.6f} (s)'
-        f' count {count}'
-        f' min_size {min_size}'
-        f' max_size {max_size}'
-    )
 
 
 if __name__ == '__main__':
