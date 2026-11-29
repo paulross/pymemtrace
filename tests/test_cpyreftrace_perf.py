@@ -125,7 +125,7 @@ def test_reference_tracing_performance_single_threaded(
             ),
     )
 )
-def test_reference_tracing_basseline_performance_single_threaded(
+def test_reference_tracing_baseline_performance_single_threaded(
         count, min_size, max_size
 ):
     """Tests baseline with no Reference Tracing."""
@@ -150,7 +150,7 @@ if __name__ == '__main__':
                 64, 1 << 16, 1 << 16
         ),
     ]:
-        test_reference_tracing_basseline_performance_single_threaded(*args)
+        test_reference_tracing_baseline_performance_single_threaded(*args)
 
     for args in [
         (
