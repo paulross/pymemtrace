@@ -208,7 +208,7 @@ def test_reference_tracing_baseline_performance_multi_threaded(
     # Profiler parameters
     'include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit'
     # Test parameters
-    'num_threads, count, min_size, max_size',
+    ', num_threads, count, min_size, max_size',
     (
             (
                     # Profiler parameters
