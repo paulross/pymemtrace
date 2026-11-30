@@ -18,6 +18,11 @@ from pymemtrace import cPyMemTrace
 faulthandler.enable()
 
 
+DEFAULT_ARGUMENT = None
+TEST_OBJECT_COUNT = 64
+TEST_OBJECT_MIN_SIZE = 1 << 16
+TEST_OBJECT_MAX_SIZE = 1 << 16
+
 class StringAndTime:
     """Just a recognisable class wit a datetime and a random string."""
 
@@ -30,6 +35,7 @@ def reference_tracing_push_pop_to_list(
         profiler: typing.Optional[cPyMemTrace.ReferenceTracing],
         thread_name: str, count: int, min_size: int, max_size: int
 ) -> None:
+    """Creates a count of StringAndTime of min_size, max_size."""
     object_list = []
     for i in range(count):
         value = StringAndTime(random.randint(min_size, max_size))
@@ -48,6 +54,63 @@ def reference_tracing_push_pop_to_list(
         if profiler is not None:
             profiler.write_message_to_log(f'removed item {idx} at 0x{id(value):x} from thread {thread_name}')
         idx -= 1
+
+
+def reference_tracing_and_creating_profiler(
+        include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
+        thread_name, count, min_size, max_size
+):
+    """Tests Reference Tracing writing creating a temporary file and a profiler and
+    creating a count of StringAndTime of min_size, max_size.
+    Returns the file data as a bytes object."""
+    message = f'reference_tracing_and_creating_profiler():'
+    with tempfile.NamedTemporaryFile() as file:
+        kwargs = {
+            'message': message,
+            'filepath': file.name,
+            'include_builtins': include_builtins,
+        }
+        # Non-None used profiler defaults.
+        if exclude_tp_names is not DEFAULT_ARGUMENT:
+            kwargs['exclude_tp_names'] = exclude_tp_names
+        if include_tp_names is not DEFAULT_ARGUMENT:
+            kwargs['include_tp_names'] = include_tp_names
+        if gc_collect_on_exit is not DEFAULT_ARGUMENT:
+            kwargs['gc_collect_on_exit'] = gc_collect_on_exit
+        with cPyMemTrace.ReferenceTracing(**kwargs) as profiler:
+            assert profiler.log_file_path() == file.name
+            reference_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
+        file.flush()
+        file_data = file.read()
+        return file_data
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
+@pytest.mark.parametrize(
+    # Test parameters
+    'count, min_size, max_size',
+    (
+            (
+                    # Test parameters
+                    TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+            ),
+    )
+)
+def test_reference_tracing_baseline_performance_single_threaded(
+        count, min_size, max_size
+):
+    """Tests baseline with no Reference Tracing."""
+    time_start = time.perf_counter()
+    reference_tracing_push_pop_to_list(None, 'Main Thread', count, min_size, max_size)
+    time_exec = time.perf_counter() - time_start
+    print(
+        f'Baseline:'
+        f' Time: {time_exec:10.6f} (s)'
+        f' count {count}'
+        f' min_size {min_size}'
+        f' max_size {max_size}'
+    )
 
 
 @pytest.mark.slow
@@ -71,112 +134,70 @@ def test_reference_tracing_performance_single_threaded(
         count, min_size, max_size
 ):
     """Tests Reference Tracing writing to a temporary file."""
-    message = f'test_reference_tracing_performance():'
-    with tempfile.NamedTemporaryFile() as file:
-        kwargs = {
-            'message': message,
-            'filepath': file.name,
-            'include_builtins': include_builtins,
-        }
-        # Non-None used profiler defaults.
-        if exclude_tp_names is not None:
-            kwargs['exclude_tp_names'] = exclude_tp_names
-        if include_tp_names is not None:
-            kwargs['include_tp_names'] = include_tp_names
-        if gc_collect_on_exit is not None:
-            kwargs['gc_collect_on_exit'] = gc_collect_on_exit
-        with cPyMemTrace.ReferenceTracing(**kwargs) as profiler:
-            time_start = time.perf_counter()
-            assert profiler.log_file_path() == file.name
-            reference_tracing_push_pop_to_list(profiler, 'Main Thread', count, min_size, max_size)
-            time_exec = time.perf_counter() - time_start
-        file.flush()
-        file_data = file.read()
-        file_lines = file_data.split(b"\n")
-        print(
-            'RefTrace:'
-            f' Time: {time_exec:10.6f} (s)'
-            f' include_builtins {include_builtins:d}'
-            f' exclude_tp_names {exclude_tp_names}'
-            f' include_tp_names {include_tp_names}'
-            f' gc_collect_on_exit {gc_collect_on_exit}'
-            f' count {count}'
-            f' min_size {min_size}'
-            f' max_size {max_size}'
-            f' File size {len(file_data):,d}'
-            f' lines {len(file_lines):,d}'
-        )
-        # print()
-        # print(' file_0_data '.center(75, '-'))
-        # for line in file_data.split(b'\n'):
-        #     print(line)
-        # print(' file_0_data DONE '.center(75, '-'))
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
-@pytest.mark.parametrize(
-    # Test parameters
-    ', count, min_size, max_size',
-    (
-            (
-                    # Test parameters
-                    64, 1 << 16, 1 << 16
-            ),
-    )
-)
-def test_reference_tracing_basseline_performance_single_threaded(
-        count, min_size, max_size
-):
-    """Tests baseline with no Reference Tracing."""
     time_start = time.perf_counter()
-    reference_tracing_push_pop_to_list(None, 'Main Thread', count, min_size, max_size)
+    file_data = reference_tracing_and_creating_profiler(
+        include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
+        'Main Thread', count, min_size, max_size
+    )
     time_exec = time.perf_counter() - time_start
+    file_lines = file_data.split(b"\n")
     print(
-        f'Baseline:'
+        'RefTrace:'
         f' Time: {time_exec:10.6f} (s)'
+        f' include_builtins {include_builtins:d}'
+        f' exclude_tp_names {exclude_tp_names}'
+        f' include_tp_names {include_tp_names}'
+        f' gc_collect_on_exit {gc_collect_on_exit}'
         f' count {count}'
         f' min_size {min_size}'
         f' max_size {max_size}'
+        f' File size {len(file_data):,d}'
+        f' lines {len(file_lines):,d}'
     )
 
 
 if __name__ == '__main__':
     print('START')
-    # Baseline performance, no reference tracing.
+    # Baseline performance, single threaded, no reference tracing.
     for args in [
         (
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
         ),
     ]:
-        test_reference_tracing_basseline_performance_single_threaded(*args)
+        test_reference_tracing_baseline_performance_single_threaded(*args)
 
+    # Single threaded performance with a profiler
     for args in [
+        # Include builtins.
         (
                 # Profiler parameters
-                True, None, None, None,
+                True, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
         ),
+        # Exclude builtins.
         (
                 # Profiler parameters
-                False, None, None, None,
+                False, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
         ),
+        # Exclude builtins, specific type list, with GC.
         (
                 # Profiler parameters
-                False, None, ['StringAndTime', ], None,
+                False, DEFAULT_ARGUMENT, ['StringAndTime', ], DEFAULT_ARGUMENT,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
         ),
+        # Exclude builtins, specific type list, without GC.
         (
                 # Profiler parameters
-                False, None, ['StringAndTime', ], -1,
+                False, DEFAULT_ARGUMENT, ['StringAndTime', ], -1,
                 # Test parameters
-                64, 1 << 16, 1 << 16
+                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
         ),
     ]:
         test_reference_tracing_performance_single_threaded(*args)
+
     print('FINISH')
