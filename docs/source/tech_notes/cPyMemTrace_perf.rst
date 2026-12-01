@@ -10,6 +10,7 @@ for every Python and C call and return or object allocation and de-allocation as
 
 .. _tech_notes-cpymemtrace_perf_test_data:
 
+------------------------------
 Test Program and Data
 ------------------------------
 
@@ -28,6 +29,7 @@ The command used was:
 
 .. _tech_notes-cpymemtrace_perf_profiling:
 
+---------------------------------------
 Profiling
 ---------------------------------------
 
@@ -55,7 +57,7 @@ When ``d_rss_trigger=0`` then all events are reported.
 .. _tech_notes-cpymemtrace_perf_profiling_performance:
 
 Profiling Performance
-^^^^^^^^^^^^^^^^^^^^^
+---------------------
 
 Here is the cost of profiling given various options:
 
@@ -93,6 +95,7 @@ that trigger large changes in the RSS.
 
 .. _tech_notes-cpymemtrace_perf_tracing:
 
+--------
 Tracing
 --------
 
@@ -121,7 +124,7 @@ When ``d_rss_trigger=0`` then all events are reported.
 .. _tech_notes-cpymemtrace_perf_tracing_performance:
 
 Tracing Performance
-^^^^^^^^^^^^^^^^^^^^^
+-------------------
 
 Here is the cost of tracing given various options:
 
@@ -158,6 +161,7 @@ This is similar to Profiling but the event count is much larger and that shows u
 
 .. _tech_notes-cpymemtrace_perf_reference_tracing:
 
+-----------------
 Reference Tracing
 -----------------
 
@@ -247,7 +251,7 @@ full Garbage Collection run before closing the log file:
 .. _tech_notes-cpymemtrace_perf_reference_tracing_performance:
 
 Reference Tracing Performance
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-----------------------------
 
 Here are the results compared to the baseline of no tracing:
 
@@ -262,38 +266,141 @@ Here are the results compared to the baseline of no tracing:
      - Log Lines
      - Notes
    * - No Tracing
-     - 0.765
+     - 1.5
      - 1x
      - 0
      - 0
      - Baseline execution.
    * - Ref Trace, no builtins
-     - 27.3
-     - 36x
-     - 170M
-     - 700K
+     - 4.79
+     - 3.2x
+     - 188M
+     - 711k
      - ``include_builtins=False``
    * - Ref Trace, with builtins
-     - 59.9
-     - 78x
-     - 1.0G
-     - 4M
+     - 22.03
+     - 14.7x
+     - 1.1G
+     - 4.2M
      - ``include_builtins=True``
    * - Ref Trace, single class
-     - 1.573
-     - 2.0x
-     - 3.2K
+     - 2.07
+     - 1.38x
+     - 3.6K
      - 16
      - ``include_tp_names=['LASSection',]`` ``gc_collect_on_exit=-1``
    * - Ref Trace, single class, with GC
-     - 1.841
-     - 2.4x
-     - 6.1K
+     - 1.73
+     - 1.15x
+     - 6.8K
      - 28
      - ``include_tp_names=['LASSection',]``
 
-Reference tracing is extremely invasive as it records *every* Python object allocation and de-allocation.
-Including builtins can double the executions times compared to ignoring them.
+Reference tracing can be quite invasive as it can record *every* Python object allocation and de-allocation.
+Including builtins can increse the executions time by 5x compared to ignoring builtins.
 
 Reference tracing a single type is remarkably effective and efficient.
 The Garbage Collection run adds very little to the execution time.
+
+Reference Tracing Threaded Performance
+--------------------------------------
+
+Reference Tracing (``pymemtrace`` version 0.7+) can cope with multithreading applications.
+Some representative tests shows that the performance of the thread safe branch is within +/-10% of non-thread safe branch.
+So the mutexes do not have any significant cost.
+
+This describes a test of a multithread application with various Reference Tracing parameters.
+Th test in ``tests/test_cpyreftrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` like this:
+
+.. code-block:: python
+
+    class StringAndTime:
+        """Just a recognisable class wit a datetime and a random string."""
+
+        def __init__(self, size: int):
+            self.now = datetime.datetime.now()
+            self.str = ''.join(random.choices(string.printable, k=size))
+
+This exercises multiple builtins and objects from the standard library.
+
+Here are the results compared to the baseline of no tracing:
+
+.. list-table:: **cPyMemTrace Reference Tracing Threaded Performance**
+   :widths: 30 15 15 15 15 50
+   :header-rows: 1
+
+   * - Setup
+     - Time (s)
+     - Time Rel.
+     - Log Size
+     - Log Lines
+     - Notes
+   * - No Tracing
+     - 1.5
+     - 1x
+     - 0
+     - 0
+     - Baseline execution.
+
+Reference Tracing With DEBUG Set
+--------------------------------
+
+In ``setup.py`` a flag, ``DEBUG`` can be set ``True`` or ``False``.
+If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integrity checks.
+This looks at what those extra integrity checks cost.
+
+.. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
+   :widths: 15 15 15 25 15 15 35
+   :header-rows: 1
+
+   * - Tracing
+     - DEBUG
+     - Builtins
+     - Types
+     - GC
+     - Relative Timing
+     - Notes
+   * - No
+     - False
+     - N/A
+     - N/A
+     - N/A
+     - 1x
+     - Baseline execution.
+   * - No
+     - True
+     - N/A
+     - N/A
+     - N/A
+     - 1.003x
+     -
+   * - Yes
+     - True
+     - Yes
+     - All
+     - Yes
+     - 1.125x
+     -
+   * - Yes
+     - True
+     - No
+     - All
+     - Yes
+     - 1.651x
+     -
+   * - Yes
+     - True
+     - No
+     - ``[LASSection,]``
+     - Yes
+     - 1.275x
+     -
+   * - Yes
+     - True
+     - No
+     - ``[LASSection,]``
+     - No
+     - 1.414x
+     -
+
+Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.

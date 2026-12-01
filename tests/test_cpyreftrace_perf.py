@@ -3,6 +3,7 @@ Tests the cost of cPyMemTrace.
 """
 import datetime
 import faulthandler
+import math
 import pprint
 import random
 import string
@@ -23,6 +24,101 @@ DEFAULT_ARGUMENT = None
 TEST_OBJECT_COUNT = 64
 TEST_OBJECT_MIN_SIZE = 1 << 16
 TEST_OBJECT_MAX_SIZE = 1 << 16
+
+# Test specifications used by pytest and __main__.
+
+# Baseline performance, single threaded, no reference tracing.
+TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS = [
+    (
+        # Test parameters
+        TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ),
+]
+
+# Single threaded performance with a profiler
+TEST_REFERENCE_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS = [
+    # Include builtins.
+    (
+        # Profiler parameters
+        True, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
+        # Test parameters
+        TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ),
+    # Exclude builtins.
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
+        # Test parameters
+        TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ),
+    # Exclude builtins, specific type list, with GC.
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, ['StringAndTime', ], DEFAULT_ARGUMENT,
+        # Test parameters
+        TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ),
+    # Exclude builtins, specific type list, without GC.
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, ['StringAndTime', ], -1,
+        # Test parameters
+        TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ),
+]
+
+# (1, 2, 4, 8, 16, 32, 64)
+BINARY_RANGE = tuple(1 << i for i in range(1 + int(math.log2(TEST_OBJECT_COUNT))))
+
+# Baseline performance, multithreaded, no reference tracing.
+TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS = [
+    (
+        # Test parameters
+        i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ) for i in BINARY_RANGE
+]
+
+# Test multithreaded performance with builtins.
+# WARN This is very slow, typically 100x the runtime.
+TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITH_BUILTINS = [
+    (
+        # Profiler parameters
+        True, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
+        # Test parameters
+        i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ) for i in BINARY_RANGE
+]
+
+# Test multithreaded performance without builtins.
+TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITHOUT_BUILTINS = [
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
+        # Test parameters
+        i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ) for i in BINARY_RANGE
+]
+
+# Select single type with default GC collect which does collect with argument 2.
+TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITH_GC = [
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, ['StringAndTime', ], DEFAULT_ARGUMENT,
+        # Test parameters
+        i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ) for i in BINARY_RANGE
+]
+
+# Select single type with no GC collect
+TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC = [
+    (
+        # Profiler parameters
+        False, DEFAULT_ARGUMENT, ['StringAndTime', ], -1,
+        # Test parameters
+        i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
+    ) for i in BINARY_RANGE
+]
+
 
 class StringAndTime:
     """Just a recognisable class wit a datetime and a random string."""
@@ -91,12 +187,7 @@ def reference_tracing_and_creating_profiler(
 @pytest.mark.parametrize(
     # Test parameters
     'count, min_size, max_size',
-    (
-            (
-                    # Test parameters
-                    TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            ),
-    )
+    TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS
 )
 def test_reference_tracing_baseline_performance_single_threaded(
         count, min_size, max_size
@@ -121,14 +212,7 @@ def test_reference_tracing_baseline_performance_single_threaded(
     'include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit'
     # Test parameters
     ', count, min_size, max_size',
-    (
-            (
-                    # Profiler parameters
-                    True, [], [], -1,
-                    # Test parameters
-                    1, 1 << 10, 1 << 10
-            ),
-    )
+    TEST_REFERENCE_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS
 )
 def test_reference_tracing_performance_single_threaded(
         include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
@@ -162,12 +246,7 @@ def test_reference_tracing_performance_single_threaded(
 @pytest.mark.parametrize(
     # Test parameters
     'num_threads, count, min_size, max_size',
-    (
-            (
-                    # Test parameters
-                    1, TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            ),
-    )
+    TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS
 )
 def test_reference_tracing_baseline_performance_multi_threaded(
         num_threads, count, min_size, max_size
@@ -209,20 +288,16 @@ def test_reference_tracing_baseline_performance_multi_threaded(
     'include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit'
     # Test parameters
     ', num_threads, count, min_size, max_size',
-    (
-            (
-                    # Profiler parameters
-                    True, [], [], -1,
-                    # Test parameters
-                    1, TEST_OBJECT_COUNT, 1 << 10, 1 << 10
-            ),
-    )
+    TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITH_BUILTINS
+    + TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITHOUT_BUILTINS
+    + TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITH_GC
+    + TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC
 )
 def test_reference_tracing_performance_multi_threaded(
         include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
         num_threads, count, min_size, max_size
 ):
-    """Tests Reference Tracing writing to a temporary file."""
+    """Tests Reference Tracing multithreaded."""
     message = f'test_reference_tracing_performance():'
     # Set up threads
     threads = []
@@ -262,101 +337,31 @@ def test_reference_tracing_performance_multi_threaded(
 if __name__ == '__main__':
     print('START')
     # Baseline performance, single threaded, no reference tracing.
-    for args in [
-        (
-                # Test parameters
-                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        ),
-    ]:
+    for args in TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_reference_tracing_baseline_performance_single_threaded(*args)
     
     # Single threaded performance with a profiler
-    for args in [
-        # Include builtins.
-        (
-                # Profiler parameters
-                True, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
-                # Test parameters
-                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        ),
-        # Exclude builtins.
-        (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
-                # Test parameters
-                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        ),
-        # Exclude builtins, specific type list, with GC.
-        (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, ['StringAndTime', ], DEFAULT_ARGUMENT,
-                # Test parameters
-                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        ),
-        # Exclude builtins, specific type list, without GC.
-        (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, ['StringAndTime', ], -1,
-                # Test parameters
-                TEST_OBJECT_COUNT, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        ),
-    ]:
+    for args in TEST_REFERENCE_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_reference_tracing_performance_single_threaded(*args)
 
     # Baseline performance, multithreaded, no reference tracing.
-    i = 1
-    while i <= TEST_OBJECT_COUNT:
-        args = (
-            # Test parameters
-            i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-        )
+    for args in TEST_REFERENCE_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS:
         test_reference_tracing_baseline_performance_multi_threaded(*args)
-        i *= 2
 
-    i = 1
-    while i <= TEST_OBJECT_COUNT:
-        args = (
-                # Profiler parameters
-                True, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
-                # Test parameters
-                i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            )
+    # Test multithreaded performance with builtins.
+    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITH_BUILTINS:
         test_reference_tracing_performance_multi_threaded(*args)
-        i *= 2
-        
-    i = 1
-    while i <= TEST_OBJECT_COUNT:
-        args = (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT, DEFAULT_ARGUMENT,
-                # Test parameters
-                i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            )
-        test_reference_tracing_performance_multi_threaded(*args)
-        i *= 2
 
-    # Default GC collect which does collect with argument 2.
-    i = 1
-    while i <= TEST_OBJECT_COUNT:
-        args = (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, ['StringAndTime', ], DEFAULT_ARGUMENT,
-                # Test parameters
-                i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            )
+    # Test multithreaded performance without builtins.
+    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITHOUT_BUILTINS:
         test_reference_tracing_performance_multi_threaded(*args)
-        i *= 2
 
-    # No GC collect
-    i = 1
-    while i <= TEST_OBJECT_COUNT:
-        args = (
-                # Profiler parameters
-                False, DEFAULT_ARGUMENT, ['StringAndTime', ], -1,
-                # Test parameters
-                i, TEST_OBJECT_COUNT // i, TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE
-            )
+    # Select single type with default GC collect which does collect with argument 2.
+    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITH_GC:
         test_reference_tracing_performance_multi_threaded(*args)
-        i *= 2
+
+    # Select single type with no GC collect
+    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC:
+        test_reference_tracing_performance_multi_threaded(*args)
 
     print('FINISH')
