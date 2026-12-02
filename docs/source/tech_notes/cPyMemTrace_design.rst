@@ -149,3 +149,8 @@ The table can be retrieved as a Python dictionary by the method
 If you are using decorators then the module level method
 :py:meth:`~pymemtrace.cPyMemTrace.reference_tracing_live_object_counts()`
 does the same thing.
+
+Multithreaded Applications
+----------------------------
+
+The chapter :ref:`tech_notes-cpymemtrace_thread_safety` describes the thread safe design.

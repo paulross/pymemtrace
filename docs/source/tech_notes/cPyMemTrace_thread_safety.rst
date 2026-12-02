@@ -1,16 +1,16 @@
 
-.. _tech_notes-cpymemtrace_thread_safetey:
-
 .. raw:: latex
 
     [Continued on the next page]
 
     \pagebreak
 
+.. _tech_notes-cpymemtrace_thread_safety:
+
 Technical Note on ``cPyMemTrace`` Thread Safety
 ===============================================
 
-:py:mod:`pymemtrace.cPyMemTrace` up to and including version 0.6.1
+:py:mod:`pymemtrace.cPyMemTrace` up to and including version 0.6
 was not thread safe.
 
 The Problem

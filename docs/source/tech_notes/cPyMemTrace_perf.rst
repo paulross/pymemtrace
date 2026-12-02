@@ -309,8 +309,9 @@ Reference Tracing (``pymemtrace`` version 0.7+) can cope with multithreading app
 Some representative tests shows that the performance of the thread safe branch is within +/-10% of non-thread safe branch.
 So the mutexes do not have any significant cost.
 
-This describes a test of a multithread application with various Reference Tracing parameters.
-Th test in ``tests/test_cpyreftrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` like this:
+This describes a test of a multithreaded application with various Reference Tracing parameters.
+Th test in ``tests/test_cpyreftrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` that look
+like this:
 
 .. code-block:: python
 
@@ -323,9 +324,12 @@ Th test in ``tests/test_cpyreftrace_perf.py`` creates and destroys multiple obje
 
 This exercises multiple builtins and objects from the standard library.
 
-Here are the results compared to the baseline of no tracing:
+Single Threaded Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. list-table:: **cPyMemTrace Reference Tracing Threaded Performance**
+Here are the results of tracing with a single thread:
+
+.. list-table:: **Ref Tracing Single Threaded Performance**
    :widths: 30 15 15 15 15 50
    :header-rows: 1
 
@@ -336,11 +340,273 @@ Here are the results compared to the baseline of no tracing:
      - Log Lines
      - Notes
    * - No Tracing
-     - 1.5
+     - 0.618
      - 1x
      - 0
      - 0
      - Baseline execution.
+   * - Tracing, inc. builtins
+     - 69.9
+     - 113x
+     - 2.3MB
+     - 8m
+     -
+   * - Tracing, no builtins
+     - 0.799
+     - 1.29x
+     - 117kB
+     - 519
+     -
+   * - Tracing, one type
+     - 0.799
+     - 1.19x
+     - 47kB
+     - 261
+     - ``include_tp_names=['StringAndTime']``
+   * - Tracing, one type, no GC
+     - 0.819
+     - 1.33x
+     - 47kB
+     - 261
+     - ``include_tp_names=['StringAndTime'], gc_collect_on_exit=-1``
+
+Conclusion: Unless builtins are traced there is very little overhead. GC does not add significant cost.
+
+Multi-Threaded Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The test for multiple threads looks like this:
+
+.. code-block:: python
+
+    def test_reference_tracing_baseline_performance_multi_threaded(
+            num_threads, count,
+    ):
+        threads = []
+        for i in range(num_threads):
+            threads.append(
+                threading.Thread(
+                    target=reference_tracing_push_pop_to_list,
+                    args=(
+                        None, f'Thread-{chr(i + 65)}', count,
+                        TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE,
+                    ),
+                ),
+            ),
+        time_start = time.perf_counter()
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        time_exec = time.perf_counter() - time_start
+
+This is called with the pair ``(num_threads, count)`` in the sequence
+``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of work is done for each test.
+
+Baseline test - no tracing:
+
+.. list-table:: **Ref Tracing Multi Threaded Performance - No Tracing**
+   :widths: 15 15 15 50
+   :header-rows: 1
+
+   * - Threads
+     - Time (s)
+     - Time Rel.
+     - Notes
+   * - 1
+     - 0.644
+     - 1x
+     -
+   * - 2
+     - 0.626
+     - 0.975x
+     -
+   * - 4
+     - 0.619
+     - 0.961x
+     -
+   * - 8
+     - 0.601
+     - 0.933x
+     -
+   * - 16
+     - 0.616
+     - 0.956x
+     -
+   * - 32
+     - 0.601
+     - 0.933x
+     -
+   * - 64
+     - 0.608
+     - 0.944x
+     -
+
+Conclusion: The number of threads does not have any significant (+/-10%) effect on the performance.
+
+Multithreaded tracing with builtins:
+
+.. list-table:: **Ref Tracing Multi Threaded Performance - With Builtins**
+   :widths: 15 15 15 50
+   :header-rows: 1
+
+   * - Threads
+     - Time (s)
+     - Time Rel.
+     - Notes
+   * - 1
+     - 84.9
+     - 1x
+     -
+   * - 2
+     - 76.6
+     - 0.902x
+     -
+   * - 4
+     - 75.5
+     - 0.889x
+     -
+   * - 8
+     - 74.0
+     - 0.872x
+     -
+   * - 16
+     - 80.2
+     - 0.945x
+     -
+   * - 32
+     - 85.4
+     - 1.01x
+     -
+   * - 64
+     - 103.0
+     - 1.22x
+     -
+
+Conclusion: The number of threads (<64) does not have any significant (+/-10%) effect on the performance.
+
+Multithreaded tracing without builtins:
+
+.. list-table:: **Ref Tracing Multi Threaded Performance - Without Builtins**
+   :widths: 15 15 15 50
+   :header-rows: 1
+
+   * - Threads
+     - Time (s)
+     - Time Rel.
+     - Notes
+   * - 1
+     - 0.764
+     - 1x
+     -
+   * - 2
+     - 0.817
+     - 1.06x
+     -
+   * - 4
+     - 0.816
+     - 1.07x
+     -
+   * - 8
+     - 0.853
+     - 1.12x
+     -
+   * - 16
+     - 0.974
+     - 1.27x
+     -
+   * - 32
+     - 1.10
+     - 1.44x
+     -
+   * - 64
+     - 1.61
+     - 2.12x
+     -
+
+Conclusion: The number of threads (<16) does not have any significant (+/-10%) effect on the performance. Above that there is obvious contention on these fast tests.
+
+Multithreaded tracing with a single type:
+
+.. list-table:: **Ref Tracing Multi Threaded Performance - Single Type**
+   :widths: 15 15 15 50
+   :header-rows: 1
+
+   * - Threads
+     - Time (s)
+     - Time Rel.
+     - Notes
+   * - 1
+     - 0.781
+     - 1x
+     -
+   * - 2
+     - 0.815
+     - 1.06x
+     -
+   * - 4
+     - 0.821
+     - 1.07x
+     -
+   * - 8
+     - 0.991
+     - 1.12x
+     -
+   * - 16
+     - 0.986
+     - 1.26x
+     -
+   * - 32
+     - 1.22
+     - 1.57x
+     -
+   * - 64
+     - 1.52
+     - 1.95x
+     -
+
+Conclusion: The number of threads (<8) does not have any significant (+/-10%) effect on the performance. Above that there is obvious contention on these fast tests.
+
+Multithreaded with a single type, no GC:
+
+.. list-table:: **Ref Tracing Multi Threaded Performance - Single Type, No GC**
+   :widths: 15 15 15 50
+   :header-rows: 1
+
+   * - Threads
+     - Time (s)
+     - Time Rel.
+     - Notes
+   * - 1
+     - 0.760
+     - 1x
+     -
+   * - 2
+     - 0.769
+     - 1.01x
+     -
+   * - 4
+     - 0.784
+     - 1.03x
+     -
+   * - 8
+     - 0.803
+     - 1.06x
+     -
+   * - 16
+     - 0.885
+     - 1.16x
+     -
+   * - 32
+     - 0.778
+     - 1.02x
+     -
+   * - 64
+     - 0.804
+     - 1.06x
+     -
+
+Conclusion: The number of threads has no significant effect on the performance.
 
 Reference Tracing With DEBUG Set
 --------------------------------
