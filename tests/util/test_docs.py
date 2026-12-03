@@ -85,7 +85,11 @@ def test_ref_count_threaded_performance():
      - 32
      - 64""")
     for row in (
-            'No Tracing', 'No Builtins', 'With Builtins', 'StringAndTime', 'StringAndTime, No GC'
+            'No Tracing',
+            'No Builtins',
+            'With Builtins',
+            '``[\'StringAndTime\',]``',
+            '``[\'StringAndTime\',]``, No GC',
     ):
         print(f'   * - {row}')
         for num_threads in sorted(perf_times[row].keys()):
