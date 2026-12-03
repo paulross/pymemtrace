@@ -345,20 +345,20 @@ Here are the results of tracing with a single thread (without using the threadin
      - 0
      - 0
      - Baseline execution.
-   * - Tracing, inc. builtins
-     - 69.9
-     - 113x
-     - 2.3GB
-     - 8m
-     -
    * - Tracing, no builtins
      - 0.799
      - 1.29x
      - 117kB
      - 519
-     -
+     - Default.
+   * - Tracing, inc. builtins
+     - 69.9
+     - 113x
+     - 2.3GB
+     - 8m
+     - ``include_builtins=True``
    * - Tracing, one type
-     - 0.799
+     - 0.735
      - 1.19x
      - 47kB
      - 261
@@ -410,7 +410,7 @@ This is called with the pair ``(num_threads, count)`` in the sequence
 
 
 .. list-table:: **Reference Tracing Comparative Threaded Performance**
-   :widths: 40 15 15 15 15 15 15 15
+   :widths: 40 10 10 10 10 10 10 10
    :header-rows: 1
 
    * - Threads ->
@@ -423,46 +423,48 @@ This is called with the pair ``(num_threads, count)`` in the sequence
      - 64
    * - No Tracing
      - 1x
-     - 0.974x
-     - 0.961x
-     - 0.933x
-     - 0.956x
-     - 0.933x
-     - 0.944x
-   * - With Builtins
-     - 132x
-     - 119x
-     - 117x
-     - 115x
-     - 125x
-     - 133x
-     - 160x
+     - 0.97x
+     - 0.96x
+     - 0.93x
+     - 0.96x
+     - 0.93x
+     - 0.94x
    * - No Builtins
-     - 1.19x
-     - 1.27x
-     - 1.27x
-     - 1.32x
-     - 1.51x
-     - 1.71x
-     - 2.51x
-   * - StringAndTime
-     - 1.21x
-     - 1.27x
-     - 1.28x
-     - 1.54x
-     - 1.53x
+     - 1.2x
+     - 1.3x
+     - 1.3x
+     - 1.3x
+     - 1.5x
+     - 1.7x
+     - 2.5x
+   * - With Builtins
+     - 130x
+     - 120x
+     - 120x
+     - 110x
+     - 120x
+     - 130x
+     - 160x
+   * - ``['StringAndTime',]``
+     - 1.2x
+     - 1.3x
+     - 1.3x
+     - 1.5x
+     - 1.5x
      - 1.9x
-     - 2.37x
-   * - StringAndTime, No GC
-     - 1.18x
-     - 1.19x
-     - 1.22x
-     - 1.25x
-     - 1.37x
-     - 1.21x
-     - 1.25x
+     - 2.4x
+   * - ``['StringAndTime',]``, No GC
+     - 1.2x
+     - 1.2x
+     - 1.2x
+     - 1.2x
+     - 1.4x
+     - 1.2x
+     - 1.2x
 
-Conclusion: The number of threads has no significant effect on the performance.
+Conclusions:
+
+- The number of threads does not have much effect on the performance.
 
 Reference Tracing With DEBUG Set
 --------------------------------
@@ -472,7 +474,7 @@ If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integri
 This looks at what those extra integrity checks cost.
 
 .. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
-   :widths: 15 15 15 25 15 15 35
+   :widths: 15 15 15 30 15 15 35
    :header-rows: 1
 
    * - Tracing
@@ -498,6 +500,13 @@ This looks at what those extra integrity checks cost.
      -
    * - Yes
      - True
+     - No
+     - All
+     - Yes
+     - 1.651x
+     -
+   * - Yes
+     - True
      - Yes
      - All
      - Yes
@@ -506,21 +515,14 @@ This looks at what those extra integrity checks cost.
    * - Yes
      - True
      - No
-     - All
-     - Yes
-     - 1.651x
-     -
-   * - Yes
-     - True
-     - No
-     - ``[LASSection,]``
+     - ``['LASSection',]``
      - Yes
      - 1.275x
      -
    * - Yes
      - True
      - No
-     - ``[LASSection,]``
+     - ``['LASSection',]``
      - No
      - 1.414x
      -

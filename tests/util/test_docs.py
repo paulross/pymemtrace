@@ -52,7 +52,7 @@ def test_ref_count_threaded_performance():
             32: 1.101090,
             64: 1.618883,
         },
-        'StringAndTime': {
+        '``[\'StringAndTime\',]``': {
             1: 0.780893,
             2: 0.815122,
             4: 0.821312,
@@ -61,7 +61,7 @@ def test_ref_count_threaded_performance():
             32: 1.222390,
             64: 1.524893,
         },
-        'StringAndTime, No GC': {
+        '``[\'StringAndTime\',]``, No GC': {
             1: 0.760490,
             2: 0.769012,
             4: 0.784072,
@@ -73,7 +73,7 @@ def test_ref_count_threaded_performance():
     }
     baseline = perf_times['No Tracing'][1]  # 0.643964
     print(""".. list-table:: **Reference Tracing Comparative Threaded Performance**
-   :widths: 40 15 15 15 15 15 15 15
+   :widths: 40 10 10 10 10 10 10 10
    :header-rows: 1
 
    * - Threads ->
@@ -85,7 +85,7 @@ def test_ref_count_threaded_performance():
      - 32
      - 64""")
     for row in (
-            'No Tracing', 'With Builtins', 'No Builtins', 'StringAndTime', 'StringAndTime, No GC'
+            'No Tracing', 'No Builtins', 'With Builtins', 'StringAndTime', 'StringAndTime, No GC'
     ):
         print(f'   * - {row}')
         for num_threads in sorted(perf_times[row].keys()):
