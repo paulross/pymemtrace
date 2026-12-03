@@ -327,7 +327,7 @@ This exercises multiple builtins and objects from the standard library.
 Single Threaded Performance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Here are the results of tracing with a single thread:
+Here are the results of tracing with a single thread (without using the threading library):
 
 .. list-table:: **Ref Tracing Single Threaded Performance**
    :widths: 30 15 15 15 15 50
@@ -348,7 +348,7 @@ Here are the results of tracing with a single thread:
    * - Tracing, inc. builtins
      - 69.9
      - 113x
-     - 2.3MB
+     - 2.3GB
      - 8m
      -
    * - Tracing, no builtins
@@ -370,7 +370,12 @@ Here are the results of tracing with a single thread:
      - 261
      - ``include_tp_names=['StringAndTime'], gc_collect_on_exit=-1``
 
-Conclusion: Unless builtins are traced there is very little overhead. GC does not add significant cost.
+Conclusions:
+
+- Tracing builtins is very expensive and the log file is huge.
+- Tracing ignoring builtins imposes only a small overhead.
+- Tracing specified types makes a small improvement in the runtime and a much more focussed log.
+- Using GC does not add significant cost.
 
 Multi-Threaded Performance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -388,7 +393,7 @@ The test for multiple threads looks like this:
                 threading.Thread(
                     target=reference_tracing_push_pop_to_list,
                     args=(
-                        None, f'Thread-{chr(i + 65)}', count,
+                        reference_tracer, f'Thread-{chr(i + 65)}', count,
                         TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE,
                     ),
                 ),
@@ -403,208 +408,59 @@ The test for multiple threads looks like this:
 This is called with the pair ``(num_threads, count)`` in the sequence
 ``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of work is done for each test.
 
-Baseline test - no tracing:
 
-.. list-table:: **Ref Tracing Multi Threaded Performance - No Tracing**
-   :widths: 15 15 15 50
+.. list-table:: **Reference Tracing Comparative Threaded Performance**
+   :widths: 40 15 15 15 15 15 15 15
    :header-rows: 1
 
-   * - Threads
-     - Time (s)
-     - Time Rel.
-     - Notes
-   * - 1
-     - 0.644
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - No Tracing
      - 1x
-     -
-   * - 2
-     - 0.626
-     - 0.975x
-     -
-   * - 4
-     - 0.619
+     - 0.974x
      - 0.961x
-     -
-   * - 8
-     - 0.601
      - 0.933x
-     -
-   * - 16
-     - 0.616
      - 0.956x
-     -
-   * - 32
-     - 0.601
      - 0.933x
-     -
-   * - 64
-     - 0.608
      - 0.944x
-     -
-
-Conclusion: The number of threads does not have any significant (+/-10%) effect on the performance.
-
-Multithreaded tracing with builtins:
-
-.. list-table:: **Ref Tracing Multi Threaded Performance - With Builtins**
-   :widths: 15 15 15 50
-   :header-rows: 1
-
-   * - Threads
-     - Time (s)
-     - Time Rel.
-     - Notes
-   * - 1
-     - 84.9
-     - 1x
-     -
-   * - 2
-     - 76.6
-     - 0.902x
-     -
-   * - 4
-     - 75.5
-     - 0.889x
-     -
-   * - 8
-     - 74.0
-     - 0.872x
-     -
-   * - 16
-     - 80.2
-     - 0.945x
-     -
-   * - 32
-     - 85.4
-     - 1.01x
-     -
-   * - 64
-     - 103.0
-     - 1.22x
-     -
-
-Conclusion: The number of threads (<64) does not have any significant (+/-10%) effect on the performance.
-
-Multithreaded tracing without builtins:
-
-.. list-table:: **Ref Tracing Multi Threaded Performance - Without Builtins**
-   :widths: 15 15 15 50
-   :header-rows: 1
-
-   * - Threads
-     - Time (s)
-     - Time Rel.
-     - Notes
-   * - 1
-     - 0.764
-     - 1x
-     -
-   * - 2
-     - 0.817
-     - 1.06x
-     -
-   * - 4
-     - 0.816
-     - 1.07x
-     -
-   * - 8
-     - 0.853
-     - 1.12x
-     -
-   * - 16
-     - 0.974
+   * - With Builtins
+     - 132x
+     - 119x
+     - 117x
+     - 115x
+     - 125x
+     - 133x
+     - 160x
+   * - No Builtins
+     - 1.19x
      - 1.27x
-     -
-   * - 32
-     - 1.10
-     - 1.44x
-     -
-   * - 64
-     - 1.61
-     - 2.12x
-     -
-
-Conclusion: The number of threads (<16) does not have any significant (+/-10%) effect on the performance. Above that there is obvious contention on these fast tests.
-
-Multithreaded tracing with a single type:
-
-.. list-table:: **Ref Tracing Multi Threaded Performance - Single Type**
-   :widths: 15 15 15 50
-   :header-rows: 1
-
-   * - Threads
-     - Time (s)
-     - Time Rel.
-     - Notes
-   * - 1
-     - 0.781
-     - 1x
-     -
-   * - 2
-     - 0.815
-     - 1.06x
-     -
-   * - 4
-     - 0.821
-     - 1.07x
-     -
-   * - 8
-     - 0.991
-     - 1.12x
-     -
-   * - 16
-     - 0.986
-     - 1.26x
-     -
-   * - 32
-     - 1.22
-     - 1.57x
-     -
-   * - 64
-     - 1.52
-     - 1.95x
-     -
-
-Conclusion: The number of threads (<8) does not have any significant (+/-10%) effect on the performance. Above that there is obvious contention on these fast tests.
-
-Multithreaded with a single type, no GC:
-
-.. list-table:: **Ref Tracing Multi Threaded Performance - Single Type, No GC**
-   :widths: 15 15 15 50
-   :header-rows: 1
-
-   * - Threads
-     - Time (s)
-     - Time Rel.
-     - Notes
-   * - 1
-     - 0.760
-     - 1x
-     -
-   * - 2
-     - 0.769
-     - 1.01x
-     -
-   * - 4
-     - 0.784
-     - 1.03x
-     -
-   * - 8
-     - 0.803
-     - 1.06x
-     -
-   * - 16
-     - 0.885
-     - 1.16x
-     -
-   * - 32
-     - 0.778
-     - 1.02x
-     -
-   * - 64
-     - 0.804
-     - 1.06x
-     -
+     - 1.27x
+     - 1.32x
+     - 1.51x
+     - 1.71x
+     - 2.51x
+   * - StringAndTime
+     - 1.21x
+     - 1.27x
+     - 1.28x
+     - 1.54x
+     - 1.53x
+     - 1.9x
+     - 2.37x
+   * - StringAndTime, No GC
+     - 1.18x
+     - 1.19x
+     - 1.22x
+     - 1.25x
+     - 1.37x
+     - 1.21x
+     - 1.25x
 
 Conclusion: The number of threads has no significant effect on the performance.
 
