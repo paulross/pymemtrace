@@ -102,6 +102,11 @@
 #define PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
 //#undef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
 
+/// Whether to write thread ID to the Profile/Trace log.
+/// TODO: Remove this?
+#define PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+//#undef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+
 #if __STDC_VERSION__ < 199901L
 # if __GNUC__ >= 2
 #  define __func__ __FUNCTION__
@@ -360,6 +365,8 @@ typedef struct {
  * Composes an event into the event_text buffer for writing to the log file.
  * No newline is appended.
  *
+ * NOTE: Not thread safe. The caller must hold a thread lock.
+ *
  * @param trace_wrapper The trace or profile wrapper.
  * @param frame The Python Frame object.
  * @param what The event type. See https://docs.python.org/3/c-api/profiling.html#c.Py_tracefunc
@@ -373,6 +380,18 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
     long d_rss = rss - trace_wrapper->last_reported_rss;
 #ifdef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
     double clock_time = (double) clock() / CLOCKS_PER_SEC;
+#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+             "%-12zu +%-6ld %-12.6f %10ld %-8s %-80s %4d %-32s %12zu %12ld",
+             trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             clock_time,
+             get_current_thread_id(),
+             WHAT_STRINGS[what],
+             py_frame_get_python_file_name(frame),
+             py_frame_get_line_number(frame),
+             py_frame_get_python_function_name_with_profile_trace_args(frame, what, arg),
+             rss, d_rss);
+#else
     snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-12.6f %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
@@ -381,12 +400,22 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
              py_frame_get_line_number(frame),
              py_frame_get_python_function_name_with_profile_trace_args(frame, what, arg),
              rss, d_rss);
+#endif
+#else
+#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+             "%-12zu +%-6ld %10ld %-8s %-80s %4d %-32s %12zu %12ld",
+             trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             get_current_thread_id(),
+             WHAT_STRINGS[what], py_frame_get_python_file_name(frame), py_frame_get_line_number(frame),
+             py_frame_get_python_function_name(frame, what, arg), rss, d_rss);
 #else
     snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              WHAT_STRINGS[what], py_frame_get_python_file_name(frame), py_frame_get_line_number(frame),
              py_frame_get_python_function_name(frame, what, arg), rss, d_rss);
+#endif
 #endif // PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
     TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
 }
@@ -509,7 +538,7 @@ cpyTraceFileWrapper_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyObject 
     if (self != NULL) {
         self->file = NULL;
         self->log_file_path = NULL;
-        self->thread_id = 0;
+        self->thread_id = get_current_thread_id();
     }
     TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return (PyObject *) self;
@@ -693,14 +722,22 @@ static tcpyTraceFileWrapperLinkedList *static_profile_ll = NULL;
 static tcpyTraceFileWrapperLinkedList *static_trace_ll = NULL;
 
 /**
- * Get the head of the linked list which is the current Profiler/Tracer.
+ * Get the node in the linked list which is the current Profiler/Tracer for the given thread ID.
+ *
+ * NOTE: This is not thread safe and the caller must block otherwise the results are undefined.
  *
  * @param linked_list The linked list, either \c static_profile_ll or \c static_trace_ll .
+ * @param thread_id The current thread ID.
  * @return The head node or NULL if the list is empty.
  */
-cpyTraceFileWrapper *wrapper_ll_get(tcpyTraceFileWrapperLinkedList *linked_list) {
-    if (linked_list) {
-        return linked_list->file_wrapper;
+cpyTraceFileWrapper *wrapper_ll_get(
+        tcpyTraceFileWrapperLinkedList *linked_list,
+        tThreadID thread_id) {
+    while (linked_list) {
+        if (linked_list->file_wrapper->thread_id == thread_id) {
+            return linked_list->file_wrapper;
+        }
+        linked_list = linked_list->next;
     }
     return NULL;
 }
@@ -708,11 +745,15 @@ cpyTraceFileWrapper *wrapper_ll_get(tcpyTraceFileWrapperLinkedList *linked_list)
 /**
  * Push a created trace wrapper on the front of the list.
  *
+ * NOTE: This is not thread safe and the caller must block otherwise the results are undefined.
+ *
  * @param h_linked_list The linked list, either \c static_profile_ll or \c static_trace_ll .
  * @param node The node to add. The linked list takes ownership of this pointer.
  */
 void wrapper_ll_push(tcpyTraceFileWrapperLinkedList **h_linked_list, cpyTraceFileWrapper *node) {
+    PYMEMTRACE_DASSERT(node);
     tcpyTraceFileWrapperLinkedList *new_node = malloc(sizeof(tcpyTraceFileWrapperLinkedList));
+    PYMEMTRACE_DASSERT(new_node);
     new_node->file_wrapper = node;
     new_node->next = NULL;
     if (*h_linked_list) {
@@ -723,17 +764,42 @@ void wrapper_ll_push(tcpyTraceFileWrapperLinkedList **h_linked_list, cpyTraceFil
 }
 
 /**
- * Free the first value on the list and adjust the list pointer.
+ * Free the first value on the list corresponding to the thread ID and adjust the list pointer.
+ *
+ * NOTE: This is not thread safe and the caller must block otherwise the results are undefined.
  *
  * @param h_linked_list The linked list, either \c static_profile_ll or \c static_trace_ll .
+ * @param thread_id The current thread ID.
  * @return The node at the head of the linked list.
  */
 cpyTraceFileWrapper *
-wrapper_ll_pop(tcpyTraceFileWrapperLinkedList **h_linked_list) {
-    tcpyTraceFileWrapperLinkedList *tmp = *h_linked_list;
-    *h_linked_list = (*h_linked_list)->next;
-    cpyTraceFileWrapper *ret = tmp->file_wrapper;
-    free(tmp);
+wrapper_ll_pop(tcpyTraceFileWrapperLinkedList **h_linked_list, tThreadID thread_id) {
+    tcpyTraceFileWrapperLinkedList *target_node = *h_linked_list;
+    cpyTraceFileWrapper *ret = NULL;
+    PYMEMTRACE_DASSERT(target_node);
+    PYMEMTRACE_DASSERT(target_node->file_wrapper);
+    if (target_node->file_wrapper->thread_id == thread_id) {
+        /* The first node is the  one to free. */
+        *h_linked_list = (*h_linked_list)->next;
+        ret = target_node->file_wrapper;
+        free(target_node);
+    } else {
+        /* Find target node corresponding to the thread ID
+         * along with the previous node to update. */
+        target_node = (*h_linked_list)->next;
+        while (target_node) {
+            PYMEMTRACE_DASSERT(target_node->file_wrapper);
+            if (target_node->file_wrapper->thread_id == thread_id) {
+                (*h_linked_list)->next = target_node->next;
+                ret = target_node->file_wrapper;
+                free(target_node);
+                break;
+            }
+            /* Move along. */
+            *h_linked_list = target_node;
+            target_node = target_node->next;
+        }
+    }
     /* NOTE: Caller has to decide whether to decref the tmp->file_wrapper.
      * If call as the result of and __exit__ function then do **not** decref as CPython
      * will automatically do this on completion of the with statement. */
@@ -742,6 +808,8 @@ wrapper_ll_pop(tcpyTraceFileWrapperLinkedList **h_linked_list) {
 
 /**
  * Return the length of the linked list.
+ *
+ * NOTE: This is not thread safe and the caller must block otherwise the results are undefined.
  *
  * @param p_linked_list The linked list, either \c static_profile_ll or \c static_trace_ll .
  * @return The length of the linked list
@@ -758,6 +826,8 @@ size_t wrapper_ll_length(tcpyTraceFileWrapperLinkedList *p_linked_list) {
 /**
  * Remove all the items in the linked list.
  *
+ * NOTE: This is not thread safe and the caller must block otherwise the results are undefined.
+ *
  * @param h_linked_list The linked list, either \c static_profile_ll or \c static_trace_ll .
  */
 void wrapper_ll_clear(tcpyTraceFileWrapperLinkedList **h_linked_list) {
@@ -768,6 +838,46 @@ void wrapper_ll_clear(tcpyTraceFileWrapperLinkedList **h_linked_list) {
         free(*h_linked_list);
         *h_linked_list = tmp->next;
     }
+}
+
+static size_t
+wrapper_ll_dump(tcpyTraceFileWrapperLinkedList *p_linked_list, const char *prefix, FILE *out) {
+    PYMEMTRACE_DASSERT(out);
+    size_t ret = 0;
+    int indent = 0;
+    if (prefix) {
+        fputs("DEBUG: ", out);
+        fprintf(out, "%s(): %s\n", __func__, prefix);
+    }
+    if (p_linked_list) {
+        while (p_linked_list) {
+            PYMEMTRACE_DASSERT(p_linked_list->file_wrapper);
+            for (int i = 0; i < indent; i++) {
+                fprintf(out, "  ");
+            }
+            fputs("DEBUG: ", out);
+            fprintf(
+                    out,
+                    "[%2zd] @ %14p Next: %14p file_wrapper @ %14p Thread: %6ld Log file @ %14p \"%s\"\n",
+                    ret,
+                    (void *)p_linked_list,
+                    (void *)p_linked_list->next,
+                    (void *)p_linked_list->file_wrapper,
+                    p_linked_list->file_wrapper->thread_id,
+                    (void *)p_linked_list->file_wrapper->file,
+                    p_linked_list->file_wrapper->log_file_path);
+            ret++;
+            p_linked_list = p_linked_list->next;
+        }
+    } else {
+        fputs("DEBUG: ", out);
+        fprintf(out, "Linked list empty\n");
+    }
+    if (prefix) {
+        fputs("DEBUG: ", out);
+        fprintf(out, "%s(): %s DONE\n", __func__, prefix);
+    }
+    return ret;
 }
 
 /**
@@ -785,6 +895,7 @@ void wrapper_ll_clear(tcpyTraceFileWrapperLinkedList **h_linked_list) {
  */
 static int
 trace_or_profile_must_write_previous(cpyTraceFileWrapper *trace_wrapper, long d_rss) {
+    PYMEMTRACE_DASSERT(trace_wrapper);
     int ret;
     if (trace_wrapper->event_number == 0) {
         ret = 0;
@@ -809,6 +920,7 @@ trace_or_profile_must_write_previous(cpyTraceFileWrapper *trace_wrapper, long d_
  */
 static int
 trace_or_profile_must_write_next(cpyTraceFileWrapper *trace_wrapper, long d_rss) {
+    PYMEMTRACE_DASSERT(trace_wrapper);
     int ret;
     if (trace_wrapper->event_number == 0) {
         ret = 0;
@@ -834,6 +946,7 @@ trace_or_profile_must_write_next(cpyTraceFileWrapper *trace_wrapper, long d_rss)
 static int
 trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObject *arg) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
+    PYMEMTRACE_DASSERT(pobj);
     PYMEMTRACE_DASSERT(Py_TYPE(pobj) == &cpyTraceFileWrapperType && "trace_wrapper is not a cpyTraceFileWrapperType.");
 
     cpyTraceFileWrapper *trace_wrapper = (cpyTraceFileWrapper *) pobj;
@@ -872,6 +985,8 @@ trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObje
  * If there is an existing wrapper on the linked list then that file will be annotated before that wrapper is suspended.
  * Caller has to to push this onto the head of the list and register with the appropriate Profile/Trace function.
  *
+ * NOTE: Not thread safe. Caller must hold a lock before calling this.
+ *
  * @param d_rss_trigger The RSS trigger to use.
  *  This determines the granularity of the log file.
  *      - <0 A call to \c trace_or_profile_function() is logged only if the dRSS is >= the page size given by
@@ -887,9 +1002,11 @@ trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObje
  *  Caller has to to push this onto the head of the list and register with the appropriate Profile/Trace function.
  */
 static cpyTraceFileWrapper *
-new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *specific_filename, int is_profile) {
+new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *specific_filename, int is_profile,
+                       tThreadID thread_id) {
     static char file_path_buffer[PYMEMTRACE_PATH_NAME_MAX_LENGTH + 1];
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
+
     cpyTraceFileWrapper *trace_wrapper = NULL;
     if (specific_filename) {
         snprintf(file_path_buffer, PYMEMTRACE_PATH_NAME_MAX_LENGTH, "%s", specific_filename);
@@ -904,9 +1021,9 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
         {
             cpyTraceFileWrapper *wrapper_old = NULL;
             if (is_profile) {
-                wrapper_old = wrapper_ll_get(static_profile_ll);
+                wrapper_old = wrapper_ll_get(static_profile_ll, thread_id);
             } else {
-                wrapper_old = wrapper_ll_get(static_trace_ll);
+                wrapper_old = wrapper_ll_get(static_trace_ll, thread_id);
             }
             if (wrapper_old) {
                 if (is_profile) {
@@ -944,6 +1061,17 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
             }
             fprintf(trace_wrapper->file, "%s\n", MARKER_LOG_FILE_START);
 #ifdef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+            fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            );
+#else
+            fprintf(trace_wrapper->file, "%-12s %-6s  %-12s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            );
+#endif
+#else // ! PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
 #ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
@@ -953,17 +1081,21 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif
+#endif // PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+#else // ! PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
 #else
 #ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
-            fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "HDR: %-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "ThresdID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #else
-            fprintf(trace_wrapper->file, "%-12s %-6s  %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "%-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
-#endif
-#endif
+#endif // PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#endif // PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+#endif // PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
             fputs("FRST: ", trace_wrapper->file);
             trace_wrapper_write_frame_data_to_event_text(trace_wrapper, PyEval_GetFrame(), PyTrace_LINE, Py_None);
             fputs(trace_wrapper->event_text, trace_wrapper->file);
@@ -983,7 +1115,7 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
             cpyTraceFileWrapper_dealloc(trace_wrapper);
             fprintf(stderr, "Can not open writable file for cpyTraceFileWrapper at %s\n", file_path_buffer);
             PyErr_Format(PyExc_IOError, "Can not open log file %s", file_path_buffer);
-            return NULL;
+            trace_wrapper = NULL;
         }
     } else {
         fprintf(stderr, "Can not create cpyTraceFileWrapper.\n");
@@ -1000,10 +1132,18 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
 static PyObject *
 get_log_file_path_profile(void) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_profile_ll);
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_profile_ll, thread_id);
     if (wrapper) {
+        PyMutex_Unlock(&mutex_lock);
         return Py_BuildValue("s", wrapper->log_file_path);
     } else {
+        PyMutex_Unlock(&mutex_lock);
         Py_RETURN_NONE;
     }
 }
@@ -1014,10 +1154,19 @@ get_log_file_path_profile(void) {
 static PyObject *
 get_log_file_path_trace(void) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_trace_ll);
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_trace_ll, thread_id);
     if (wrapper) {
+        PyMutex_Unlock(&mutex_lock);
         return Py_BuildValue("s", wrapper->log_file_path);
     } else {
+        PyMutex_Unlock(&mutex_lock);
         Py_RETURN_NONE;
     }
 }
@@ -1125,15 +1274,19 @@ static PyMemberDef cpyProfileOrTraceObject_members[] = {
 /**
  * Attach a new profile wrapper to the \c static_profile_wrapper.
  *
+ * NOTE: This is not thread safe. Caller must block.
+ *
  * @param d_rss_trigger The delta-RSS level at which to write an event.
  * @param message The opening message.
  * @param specific_filename A specific filename, if NULL one will be generated.
  * @return The \c static_profile_wrapper or \c NULL on failure in which case an exception will have been set.
  */
 static cpyTraceFileWrapper *
-py_attach_profile_function(int d_rss_trigger, const char *message, const char *specific_filename) {
+py_attach_profile_function(int d_rss_trigger, const char *message, const char *specific_filename,
+                           tThreadID thread_id) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message, specific_filename, 1);
+    cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message,
+                                                          specific_filename, 1, thread_id);
     if (wrapper) {
         wrapper_ll_push(&static_profile_ll, wrapper);
         // This increments the wrapper reference count.
@@ -1156,20 +1309,33 @@ static PyObject *
 ProfileObject_enter(cpyProfileOrTraceObject *self) {
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
     if (self->py_specific_filename) {
         self->trace_file_wrapper = py_attach_profile_function(
-                self->d_rss_trigger, self->message, PyBytes_AsString((PyObject *) self->py_specific_filename)
+                self->d_rss_trigger, self->message,
+                PyBytes_AsString((PyObject *) self->py_specific_filename),
+                thread_id
         );
     } else {
-        self->trace_file_wrapper = py_attach_profile_function(self->d_rss_trigger, self->message, NULL);
+        self->trace_file_wrapper = py_attach_profile_function(
+                self->d_rss_trigger, self->message, NULL, thread_id
+        );
     }
     if (self->trace_file_wrapper == NULL) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PyMutex_Unlock(&mutex_lock);
     return (PyObject *) self;
 }
 
@@ -1183,6 +1349,18 @@ static PyObject *
 ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the user.
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+#if DEBUG
+    fprintf(stdout, "ProfileObject_exit() thread ID = %ld\n", thread_id);
+    wrapper_ll_dump(static_profile_ll, "ProfileObject_exit()", stdout);
+#endif
+
     if (self->trace_file_wrapper) {
         // PyEval_SetProfile() will decrement the reference count that incremented by
         // PyEval_SetProfile() on __enter__
@@ -1192,10 +1370,10 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
          * This should **not** be decref'd here as CPython will do that on completion of a
          * with statement. */
-        wrapper_ll_pop(&static_profile_ll);
+        wrapper_ll_pop(&static_profile_ll, thread_id);
 
         /* Now set the Profile of the previous one if available. */
-        trace_file_wrapper = wrapper_ll_get(static_profile_ll);
+        trace_file_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
         if (trace_file_wrapper) {
             PyEval_SetProfile(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
             /* Put a marker in the file. */
@@ -1208,12 +1386,22 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         }
 
         TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+        PyMutex_Unlock(&mutex_lock);
+#if DEBUG
+        fprintf(stdout, "ProfileObject_exit() ends for thread ID = %ld\n", thread_id);
+        wrapper_ll_dump(static_profile_ll, "ProfileObject_exit() now ", stdout);
+#endif
         Py_RETURN_FALSE;
     }
     PyErr_Format(PyExc_RuntimeError, "TraceObject.__exit__ has no cpyTraceFileWrapper");
     PyEval_SetProfile(NULL, NULL);
     Py_DECREF(self);
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+#if DEBUG
+    fprintf(stdout, "ProfileObject_exit() ends for thread ID = %ld\n", thread_id);
+    wrapper_ll_dump(static_profile_ll, "ProfileObject_exit() now ", stdout);
+#endif
+    PyMutex_Unlock(&mutex_lock);
     return NULL;
 }
 
@@ -1312,15 +1500,19 @@ static PyTypeObject cpyProfileObjectType = {
 /**
  * Attach a new Trace wrapper to the \c static_trace_wrapper.
  *
+ * NOTE: This is not thread safe, caller must obtain a lock.
+ *
  * @param d_rss_trigger The delta-RSS level at which to write an event.
  * @param message The opening message.
  * @param specific_filename A specific filename, if NULL one will be generated.
  * @return The \c static_trace_wrapper or \c NULL on failure in which case an exception will have been set.
  */
 static cpyTraceFileWrapper *
-py_attach_trace_function(int d_rss_trigger, const char *message, const char *specific_filename) {
+py_attach_trace_function(int d_rss_trigger, const char *message, const char *specific_filename,
+                         tThreadID thread_id) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message, specific_filename, 0);
+    cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message,
+                                                          specific_filename, 0, thread_id);
     if (wrapper) {
         wrapper_ll_push(&static_trace_ll, wrapper);
         // This increments the wrapper reference count.
@@ -1342,19 +1534,29 @@ py_attach_trace_function(int d_rss_trigger, const char *message, const char *spe
 static PyObject *
 TraceObject_enter(cpyProfileOrTraceObject *self) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
     if (self->py_specific_filename) {
         self->trace_file_wrapper = py_attach_trace_function(
-                self->d_rss_trigger, self->message, PyBytes_AsString((PyObject *) self->py_specific_filename)
+                self->d_rss_trigger, self->message, PyBytes_AsString((PyObject *) self->py_specific_filename),
+                                                                     thread_id
         );
     } else {
-        self->trace_file_wrapper = py_attach_trace_function(self->d_rss_trigger, self->message, NULL);
+        self->trace_file_wrapper = py_attach_trace_function(self->d_rss_trigger, self->message, NULL, thread_id);
     }
     if (self->trace_file_wrapper == NULL) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
+    PyMutex_Unlock(&mutex_lock);
     return (PyObject *) self;
 }
 
@@ -1368,6 +1570,12 @@ static PyObject *
 TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the users code.
 
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
     // PyEval_SetTrace() will decrement the reference count that incremented by
     // PyEval_SetTrace() on __enter__
     PyEval_SetTrace(NULL, NULL);
@@ -1377,10 +1585,10 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
          * This should **not** be decref'd here as CPython will do that on completion of a
          * with statement. */
-        wrapper_ll_pop(&static_trace_ll);
+        wrapper_ll_pop(&static_trace_ll, thread_id);
 
         /* Now set the Profile of the previous one if available. */
-        trace_file_wrapper = wrapper_ll_get(static_trace_ll);
+        trace_file_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
         if (trace_file_wrapper) {
             PyEval_SetTrace(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
             /* Put a marker in the file. */
@@ -1393,9 +1601,11 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         }
 
         TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+        PyMutex_Unlock(&mutex_lock);
         Py_RETURN_FALSE;
     }
     PyErr_Format(PyExc_RuntimeError, "TraceObject.__exit__ has no cpyTraceFileWrapper");
+    PyMutex_Unlock(&mutex_lock);
     return NULL;
 }
 
@@ -4169,10 +4379,19 @@ profile_wrapper_depth(void) {
  */
 static PyObject *
 profile_wrapper_log_path(void) {
-    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll);
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
     if (profile_wrapper && profile_wrapper->log_file_path) {
-        return Py_BuildValue("s", profile_wrapper->log_file_path);
+        PyObject *ret = Py_BuildValue("s", profile_wrapper->log_file_path);
+        PyMutex_Unlock(&mutex_lock);
+        return ret;
     }
+    PyMutex_Unlock(&mutex_lock);
     Py_RETURN_NONE;
 }
 
@@ -4216,18 +4435,28 @@ profile_trace_wrapper_write_message_to_log(cpyTraceFileWrapper *profile_wrapper,
 static PyObject *
 profile_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_message) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll);
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
     if (!profile_wrapper) {
         PyErr_SetString(
                 PyExc_ValueError,
                 "Trying to write to a profile log file when no reference tracer is active."
         );
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
     if (profile_trace_wrapper_write_message_to_log(profile_wrapper, py_message)) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
+    PyMutex_Unlock(&mutex_lock);
     Py_RETURN_NONE;
 }
 
@@ -4250,10 +4479,19 @@ trace_wrapper_depth(void) {
  */
 static PyObject *
 trace_wrapper_log_path(void) {
-    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_trace_ll);
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
     if (profile_wrapper && profile_wrapper->log_file_path) {
-        return Py_BuildValue("s", profile_wrapper->log_file_path);
+        PyObject *ret = Py_BuildValue("s", profile_wrapper->log_file_path);
+        PyMutex_Unlock(&mutex_lock);
+        return ret;
     }
+    PyMutex_Unlock(&mutex_lock);
     Py_RETURN_NONE;
 }
 
@@ -4267,19 +4505,89 @@ trace_wrapper_log_path(void) {
 static PyObject *
 trace_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_message) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    cpyTraceFileWrapper *trace_wrapper = wrapper_ll_get(static_trace_ll);
+
+    // Obtain lock and thread ID.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    tThreadID thread_id = get_current_thread_id();
+
+    cpyTraceFileWrapper *trace_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
     if (!trace_wrapper) {
         PyErr_SetString(
                 PyExc_ValueError,
                 "Trying to write to a trace log file when no reference tracer is active."
         );
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
     if (profile_trace_wrapper_write_message_to_log(trace_wrapper, py_message)) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
+        PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
+    PyMutex_Unlock(&mutex_lock);
     Py_RETURN_NONE;
+}
+
+/**
+ * Writes a dump of the Profiling linked list to stdout.
+ *
+ * @param _unused_module
+ * @param args Can contain a single optional argument as the message.
+ *  The message to write to stdout before and after the dump.
+ * @param kwargs Optionally an argument as the "message".
+ * @return The number of characters written to stdout.
+ */
+static PyObject *
+profile_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *kwds) {
+    PYMEMTRACE_DASSERT(!PyErr_Occurred());
+    // Obtain lock.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+
+    static char *kwlist[] = {"message", NULL};
+    char *message = NULL;
+    PyObject *ret = NULL;
+    if (PyArg_ParseTupleAndKeywords(args, kwds, "|s", kwlist, &message)) {
+        size_t chars_written = wrapper_ll_dump(static_profile_ll, message, stdout);
+        ret = Py_BuildValue("n", chars_written);
+    } else {
+        /* Argument parsing failure. */
+        PYMEMTRACE_DASSERT(PyErr_Occurred());
+    }
+    PyMutex_Unlock(&mutex_lock);
+    return ret;
+}
+
+/**
+ * Writes a dump of the Tracing linked list to stdout.
+ *
+ * @param _unused_module
+ * @param args Can contain a single optional argument as the message.
+ *  The message to write to stdout before and after the dump.
+ * @param kwargs Optionally an argument as the "message".
+ * @return The number of characters written to stdout.
+ */
+static PyObject *
+trace_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *kwds) {
+    PYMEMTRACE_DASSERT(!PyErr_Occurred());
+    // Obtain lock.
+    PyMutex mutex_lock = {0};
+    PyMutex_Lock(&mutex_lock);
+
+    static char *kwlist[] = {"message", NULL};
+    char *message = NULL;
+    PyObject *ret = NULL;
+    if (PyArg_ParseTupleAndKeywords(args, kwds, "|s", kwlist, &message)) {
+        size_t chars_written = wrapper_ll_dump(static_trace_ll, message, stdout);
+        ret = Py_BuildValue("n", chars_written);
+    } else {
+        /* Argument parsing failure. */
+        PYMEMTRACE_DASSERT(PyErr_Occurred());
+    }
+    PyMutex_Unlock(&mutex_lock);
+    return ret;
 }
 
 #if REFERENCE_TRACING_AVAILABLE
@@ -4478,6 +4786,19 @@ static PyMethodDef cPyMemTraceMethods[] = {
                 METH_O,
                 "Write a message to the log of the current trace wrapper.",
         },
+        // TODO: Make these two functions METH_O
+        {
+                "profile_ll_dump_to_stdout",
+                (PyCFunction) profile_ll_dump_to_stdout,
+                METH_VARARGS | METH_KEYWORDS,
+                "Dump the profiling linked list to stdout.",
+        },
+        {
+                "trace_ll_dump_to_stdout",
+                (PyCFunction) trace_ll_dump_to_stdout,
+                METH_VARARGS | METH_KEYWORDS,
+                "Dump the tracing linked list to stdout.",
+        },
 #if REFERENCE_TRACING_AVAILABLE
         {
                 "reference_tracing_simple_wrapper_depth",
@@ -4509,6 +4830,7 @@ static PyMethodDef cPyMemTraceMethods[] = {
                 METH_NOARGS,
                 "Return a dictionary of the counts as aa tuple of: (total allocations, live objects) by their type name.",
         },
+        // TODO: Make this METH_O
         {
                 "reference_tracing_ll_dump_to_stdout",
                 (PyCFunction) reference_tracing_ll_dump_to_stdout,
