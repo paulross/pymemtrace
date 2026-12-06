@@ -779,24 +779,28 @@ wrapper_ll_pop(tcpyTraceFileWrapperLinkedList **h_linked_list, tThreadID thread_
     PYMEMTRACE_DASSERT(target_node);
     PYMEMTRACE_DASSERT(target_node->file_wrapper);
     if (target_node->file_wrapper->thread_id == thread_id) {
-        /* The first node is the  one to free. */
+        /* The first node is the one to free. */
         *h_linked_list = (*h_linked_list)->next;
         ret = target_node->file_wrapper;
         free(target_node);
+        target_node = NULL;
     } else {
         /* Find target node corresponding to the thread ID
          * along with the previous node to update. */
-        target_node = (*h_linked_list)->next;
+        tcpyTraceFileWrapperLinkedList *previous_node = *h_linked_list;
+        target_node = previous_node->next;
         while (target_node) {
             PYMEMTRACE_DASSERT(target_node->file_wrapper);
             if (target_node->file_wrapper->thread_id == thread_id) {
-                (*h_linked_list)->next = target_node->next;
+                /* Fix pointers. */
+                previous_node->next = target_node->next;
                 ret = target_node->file_wrapper;
                 free(target_node);
+                target_node = NULL;
                 break;
             }
-            /* Move along. */
-            *h_linked_list = target_node;
+            /* Advance both pointers. */
+            previous_node = target_node;
             target_node = target_node->next;
         }
     }
