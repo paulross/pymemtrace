@@ -1091,7 +1091,7 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
 #else
 #ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "ThresdID", "What", "File", "Line", "Function", "RSS", "dRSS"
+                    "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #else
             fprintf(trace_wrapper->file, "%-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
@@ -3339,7 +3339,7 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
 
     // Should match:
     //     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-    //            "Clock", "Thread", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
+    //            "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     //    );
 #if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
     snprintf(reference_tracing_event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
@@ -3842,7 +3842,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
 #if REFERENCE_TRACING_GET_SIZEOF
 #if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-        "Clock", "Thread", "Address", "TotalCnt", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
+        "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
 #else
     fprintf(self->data->log_file, "HDR: %12s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
@@ -3852,7 +3852,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
 #else
 #if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-            "Clock", "Thread", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
+            "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
 #else
     fprintf(self->data->log_file, "HDR: %12s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
