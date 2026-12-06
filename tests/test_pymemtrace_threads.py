@@ -5,6 +5,7 @@ import string
 import tempfile
 import threading
 import time
+import typing
 
 import pytest
 
@@ -18,8 +19,8 @@ class StringAndTime:
         self.str = ''.join(random.choices(string.printable, k=size))
 
 
-def profiling_push_pop_to_list(
-        profiler: cPyMemTrace.Profile,
+def profiling_or_tracing_push_pop_to_list(
+        profiler: typing.Union[cPyMemTrace.Profile, cPyMemTrace.Trace],
         thread_name: str, count: int, min_size: int, max_size:int
 ) -> None:
     object_list = []
@@ -49,11 +50,10 @@ def profiling_thread_worker(
                 d_rss_trigger=0, message=message, filepath=file.name,
         ) as profiler:
             assert profiler.log_file_path() == file.name
-            profiling_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
-            print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
-            cPyMemTrace.profile_ll_dump_to_stdout(f'{thread_name}')
-            print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
-            # cPyMemTrace.profile_ll_dump_to_stdout()
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
+            # print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
+            # cPyMemTrace.profile_ll_dump_to_stdout(f'{thread_name}')
+            # print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
         file.flush()
         result_dict['file_data'] = file.read()
 
@@ -110,7 +110,7 @@ def profiling_thread_worker_in_depth(
                 d_rss_trigger=0, message=message, filepath=file.name,
         ) as profiler:
             assert profiler.log_file_path() == file.name
-            profiling_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
             if depth > 0:
                 # Recurse...
                 profiling_thread_worker_in_depth(
@@ -120,7 +120,7 @@ def profiling_thread_worker_in_depth(
             #     print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
             #     cPyMemTrace.profile_ll_dump_to_stdout(f'{full_thread_name}')
             #     print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
-            profiling_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict
         result_dict[f'{full_thread_name}.file_data'] = file.read()
@@ -137,6 +137,128 @@ def test_profiling_threading_in_depth():
     threads = [
         threading.Thread(
             target=profiling_thread_worker_in_depth,
+            args=(f'Thread-{chr(i + 65)}', depth, count, size_min, size_max, results,),
+        ) for i in range(num_threads)
+    ]
+    # Start each thread
+    for t in threads:
+        t.start()
+        print(f'Started thread ident={t.ident}')
+    # Wait for all threads to finish
+    for t in threads:
+        print(f'Joining thread ident={t.ident}')
+        t.join()
+    print()
+    # print(sorted(results.keys()))
+    # print(results)
+    for key in sorted(results.keys()):
+        file_data = results[key].decode('ascii')
+        lines = file_data.split('\n')
+        print(f'{key} log file lines = {len(lines)}')
+        # for line in lines:
+        #     print(line)
+
+
+def tracing_thread_worker(
+        thread_name: str,
+        count: int,
+        min_size: int, max_size:int, result_dict: dict
+) -> None:
+    """Tests Reference Tracing with the include_builtins switch."""
+    result_dict['thread_name'] = thread_name
+    message = f'profiling_thread_worker({thread_name}):'
+    with tempfile.NamedTemporaryFile() as file:
+        with cPyMemTrace.Trace(
+                d_rss_trigger=0, message=message, filepath=file.name,
+        ) as profiler:
+            assert profiler.log_file_path() == file.name
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
+            # print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
+            # cPyMemTrace.trace_ll_dump_to_stdout(f'{thread_name}')
+            # print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
+        file.flush()
+        result_dict['file_data'] = file.read()
+
+
+def test_tracing_basic_threading():
+    result_dict_a = {}
+    result_dict_b = {}
+    count = 2
+    size_min = 1 << 10
+    size_max = 1 << 14
+    threads = [
+        threading.Thread(
+            target=tracing_thread_worker,
+            args=('Thread-A', count, size_min, size_max, result_dict_a,),
+        ),
+        threading.Thread(
+            target=tracing_thread_worker,
+            args=('Thread-B', count, size_min, size_max, result_dict_b,),
+        ),
+    ]
+    # Start each thread
+    for t in threads:
+        t.start()
+        print(f'Started thread ident={t.ident}')
+    # Wait for all threads to finish
+    for t in threads:
+        print(f'Joining thread ident={t.ident}')
+        t.join()
+    print()
+    file_data_a = result_dict_a['file_data'].decode('ascii')
+    lines = file_data_a.split('\n')
+    print(f'Thread A file lines = {len(lines)}')
+    # for line in lines:
+    #     print(line)
+    file_data_b = result_dict_b['file_data'].decode('ascii')
+    lines = file_data_b.split('\n')
+    print(f'Thread B file lines = {len(lines)}')
+    # for line in file_data_b.split('\n'):
+    #     print(line)
+
+
+def tracing_thread_worker_in_depth(
+        thread_name: str,
+        depth: int,
+        count: int,
+        min_size: int, max_size:int, result_dict: dict
+) -> None:
+    """"""
+    full_thread_name = f'{thread_name}.{depth}'
+    # result_dict['thread_name'] = full_thread_name
+    message = f'tracing_thread_worker_in_depth({full_thread_name}):'
+    with tempfile.NamedTemporaryFile() as file:
+        with cPyMemTrace.Trace(
+                d_rss_trigger=0, message=message, filepath=file.name,
+        ) as profiler:
+            assert profiler.log_file_path() == file.name
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
+            if depth > 0:
+                # Recurse...
+                profiling_thread_worker_in_depth(
+                    thread_name, depth - 1, count, min_size, max_size, result_dict
+                )
+            # else:
+            #     print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
+            #     cPyMemTrace.trace_ll_dump_to_stdout(f'{full_thread_name}')
+            #     print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
+            profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
+        file.flush()
+        assert f'{full_thread_name}.file_data' not in result_dict
+        result_dict[f'{full_thread_name}.file_data'] = file.read()
+
+
+def test_tracing_threading_in_depth():
+    num_threads = 4
+    depth = 4
+    count = 4
+    size_min = 1 << 10
+    size_max = 1 << 14
+    # results = [dict() for _i in range(num_threads)]
+    results = {}
+    threads = [
+        threading.Thread(
+            target=tracing_thread_worker_in_depth,
             args=(f'Thread-{chr(i + 65)}', depth, count, size_min, size_max, results,),
         ) for i in range(num_threads)
     ]
@@ -255,10 +377,10 @@ def reference_tracing_thread_worker_in_depth(
                 reference_tracing_thread_worker_in_depth(
                     thread_name, depth - 1, count, min_size, max_size, result_dict
                 )
-            else:
-                print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() '.center(75, '-'))
-                cPyMemTrace.reference_tracing_ll_dump_to_stdout(f'{full_thread_name}')
-                print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() DONE '.center(75, '-'))
+            # else:
+            #     print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() '.center(75, '-'))
+            #     cPyMemTrace.reference_tracing_ll_dump_to_stdout(f'{full_thread_name}')
+            #     print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() DONE '.center(75, '-'))
             reference_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict
@@ -299,6 +421,8 @@ def test_reference_tracing_threading_in_depth():
 
 if __name__ == '__main__':
     # test_profiling_basic_threading()
-    test_profiling_threading_in_depth()
+    # test_profiling_threading_in_depth()
+    test_tracing_basic_threading()
+    test_tracing_threading_in_depth()
     # test_reference_tracing_basic_threading()
     # test_reference_tracing_threading_in_depth()
