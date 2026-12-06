@@ -12,7 +12,7 @@ from pymemtrace import cPyMemTrace
 
 
 class StringAndTime:
-    """Just a recognisable class wit a datetime and a random string."""
+    """Just a recognisable class with a datetime and a random string."""
     def __init__(self, size: int):
         self.now = datetime.datetime.now()
         self.str = ''.join(random.choices(string.printable, k=size))

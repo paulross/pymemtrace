@@ -121,7 +121,7 @@ TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC = 
 
 
 class StringAndTime:
-    """Just a recognisable class wit a datetime and a random string."""
+    """Just a recognisable class with a datetime and a random string."""
 
     def __init__(self, size: int):
         self.now = datetime.datetime.now()
