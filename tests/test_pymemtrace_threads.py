@@ -106,7 +106,9 @@ def profiling_thread_worker_in_depth(
     # result_dict['thread_name'] = full_thread_name
     message = f'profiling_thread_worker_in_depth({full_thread_name}):'
     with tempfile.NamedTemporaryFile() as file:
-        with cPyMemTrace.Profile(message=message, filepath=file.name,) as profiler:
+        with cPyMemTrace.Profile(
+                d_rss_trigger=0, message=message, filepath=file.name,
+        ) as profiler:
             assert profiler.log_file_path() == file.name
             profiling_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
             if depth > 0:
@@ -114,10 +116,10 @@ def profiling_thread_worker_in_depth(
                 profiling_thread_worker_in_depth(
                     thread_name, depth - 1, count, min_size, max_size, result_dict
                 )
-            else:
-                print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
-                cPyMemTrace.profile_ll_dump_to_stdout(f'{full_thread_name}')
-                print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
+            # else:
+            #     print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
+            #     cPyMemTrace.profile_ll_dump_to_stdout(f'{full_thread_name}')
+            #     print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
             profiling_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict
