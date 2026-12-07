@@ -79,6 +79,11 @@ TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO = [
     ) for i in TEST_BINARY_RANGE
 ]
 
+# Parameters for Tracing. These are dupes of Profiling parameters.
+TEST_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS = TEST_PROFILING_PERFORMANCE_SINGLE_THREADED_ARGS
+TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT = TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT
+TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO = TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO
+
 # Reference Tracing with cPyMemTrace.ReferenceTracing
 # Single threaded performance with a reference tracing profiler
 TEST_REFERENCE_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS = [
@@ -361,6 +366,109 @@ def test_profiling_performance_multi_threaded(
     )
 
 
+# Tracing with cPyMemTrace.Trace
+def trace_to_temporary_file(
+        d_rss_trigger,
+        thread_name, count, min_size, max_size
+):
+    """Tests Tracing writing creating a temporary file and a profiler and
+    creating a count of StringAndTime of min_size, max_size.
+    Returns the file data as a bytes object."""
+    message = f'trace_tracing_to_temporary_file():'
+    with tempfile.NamedTemporaryFile() as file:
+        kwargs = {
+            'message': message,
+            'filepath': file.name,
+        }
+        # Non-None used profiler defaults.
+        if d_rss_trigger is not DEFAULT_ARGUMENT:
+            kwargs['d_rss_trigger'] = d_rss_trigger
+        with cPyMemTrace.Trace(**kwargs) as profiler:
+            assert profiler.log_file_path() == file.name
+            generic_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
+        file.flush()
+        file_data = file.read()
+        return file_data
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    # Profiler parameters
+    'd_rss_trigger'
+    # Test parameters
+    ', count, min_size, max_size',
+    TEST_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS
+)
+def test_tracing_performance_single_threaded(
+        d_rss_trigger, count, min_size, max_size
+):
+    """Tests Tracing writing to a temporary file."""
+    time_start = time.perf_counter()
+    file_data = trace_to_temporary_file(
+        d_rss_trigger,
+        'Main Thread', count, min_size, max_size
+    )
+    time_exec = time.perf_counter() - time_start
+    file_lines = file_data.split(b"\n")
+    print(
+        'Trace (single thread):'
+        f' Time: {time_exec:10.6f} (s)'
+        f' d_rss_trigger {d_rss_trigger:d}'
+        f' count {count}'
+        f' min_size {min_size}'
+        f' max_size {max_size}'
+        f' File size {len(file_data):,d}'
+        f' lines {len(file_lines):,d}'
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    # Profiler parameters
+    'd_rss_trigger'
+    # Test parameters
+    ', num_threads, count, min_size, max_size',
+    TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT
+    + TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO
+)
+def test_tracing_performance_multi_threaded(
+        d_rss_trigger,
+        num_threads, count, min_size, max_size
+):
+    """Tests Tracing multithreaded."""
+    # message = f'test_profiling_performance_multi_threaded():'
+    # Set up threads
+    threads = []
+    for i in range(num_threads):
+        threads.append(
+            threading.Thread(
+                target=trace_to_temporary_file,
+                args=(d_rss_trigger,
+                      f'Thread-{chr(i + 65)}', count, min_size, max_size),
+            ),
+        ),
+    time_start = time.perf_counter()
+    # Start each thread
+    for t in threads:
+        t.start()
+        # print(f'Started thread ident={t.ident}')
+    # Wait for all threads to finish
+    for t in threads:
+        # print(f'Joining thread ident={t.ident}')
+        t.join()
+    time_exec = time.perf_counter() - time_start
+
+    print(
+        'Trace (multi thread):'
+        f' Time: {time_exec:10.6f} (s)'
+        f' d_rss_trigger {d_rss_trigger:d}'
+        f' num_threads {num_threads:2d}'
+        f' count {count:2d}'
+        f' min_size {min_size}'
+        f' max_size {max_size}'
+    )
+
+
 # Reference Tracing
 def reference_tracing_to_temporary_file(
         include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
@@ -482,26 +590,35 @@ def test_reference_tracing_performance_multi_threaded(
 
 def main():
     print('START')
-    # print('BASELINE')
-    # # Baseline performance, single threaded, no reference tracing.
-    # for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS:
-    #     test_no_tracing_baseline_performance_single_threaded(*args)
-    # # Baseline performance, multithreaded, no tracing.
-    # for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS:
-    #     test_no_tracing_baseline_performance_multi_threaded(*args)
-    # print('BASELINE - DONE')
+
+    print('BASELINE')
+    # Baseline performance, single threaded, no reference tracing.
+    for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS:
+        test_no_tracing_baseline_performance_single_threaded(*args)
+    # Baseline performance, multithreaded, no tracing.
+    for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS:
+        test_no_tracing_baseline_performance_multi_threaded(*args)
+    print('BASELINE - DONE')
 
     print('PROFILING')
     # Single threaded performance with a profiler
-    # for args in TEST_PROFILING_PERFORMANCE_SINGLE_THREADED_ARGS:
-    #     test_profiling_performance_single_threaded(*args)
+    for args in TEST_PROFILING_PERFORMANCE_SINGLE_THREADED_ARGS:
+        test_profiling_performance_single_threaded(*args)
     for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
         test_profiling_performance_multi_threaded(*args)
     for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
         test_profiling_performance_multi_threaded(*args)
     print('PROFILING - DONE')
 
-    return 0
+    print('TRACING')
+    # Single threaded performance with a tracer
+    for args in TEST_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS:
+        test_tracing_performance_single_threaded(*args)
+    for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
+        test_tracing_performance_multi_threaded(*args)
+    for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
+        test_tracing_performance_multi_threaded(*args)
+    print('TRACING - DONE')
 
     print('REFERENCE TRACING')
     # Single threaded performance with a reference tracer
