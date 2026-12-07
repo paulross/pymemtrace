@@ -316,13 +316,16 @@ like this:
 .. code-block:: python
 
     class StringAndTime:
-        """Just a recognisable class wit a datetime and a random string."""
+        """Just a recognisable class with a datetime and a random string."""
 
         def __init__(self, size: int):
             self.now = datetime.datetime.now()
             self.str = ''.join(random.choices(string.printable, k=size))
 
 This exercises multiple builtins and objects from the standard library.
+
+The following tests create and destroy 64 of these objects with a ``size`` of 65536.
+The threads share the work so with, say 32 threads each thread creates and destroys two ``StringAndTime`` objects.
 
 Single Threaded Performance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -406,7 +409,7 @@ The test for multiple threads looks like this:
         time_exec = time.perf_counter() - time_start
 
 This is called with the pair ``(num_threads, count)`` in the sequence
-``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of work is done for each test.
+``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of total work is done for each test.
 
 
 .. list-table:: **Reference Tracing Comparative Threaded Performance**
