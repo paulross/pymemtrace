@@ -310,7 +310,7 @@ Some representative tests shows that the performance of the thread safe branch i
 So the mutexes do not have any significant cost.
 
 This describes a test of a multithreaded application with various Reference Tracing parameters.
-Th test in ``tests/test_cpyreftrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` that look
+Th test in ``tests/test_cpymemtrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` that look
 like this:
 
 .. code-block:: python
