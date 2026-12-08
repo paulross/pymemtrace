@@ -319,6 +319,212 @@ Performance Tests
   For example the TotalDepth test.
 - Multi threaded artificial test with various number of threads.
 
+TODO: Heron...
+
+.. raw:: latex
+
+    \begin{landscape}
+
+.. code-block:: text
+
+    ----------------- cPyMemTrace.profile_ll_dump_to_stdout() -----------------
+    wrapper_ll_dump(): Thread-B.0
+    [ 0] @ 0x6000012cc040 Next: 0x6000012d0040 file_wrapper @ 0x7f9cdb825a10 Thread: 922441 Log file @ 0x7f9cd909d348 "tmpqvyl9p_p"
+    [ 1] @ 0x6000012d0040 Next: 0x6000012c40b0 file_wrapper @ 0x7f9cda186e10 Thread: 922443 Log file @ 0x7f9cd909d2b0 "tmpvslotyan"
+    [ 2] @ 0x6000012c40b0 Next: 0x6000012c40a0 file_wrapper @ 0x7f9cd909c010 Thread: 922444 Log file @ 0x7f9cd909d218 "tmpxpj0hd8a"
+    [ 3] @ 0x6000012c40a0 Next: 0x6000012c4090 file_wrapper @ 0x7f9cd9095e10 Thread: 922442 Log file @ 0x7ff8587438c0 "tmpughs53vo"
+    [ 4] @ 0x6000012c4090 Next: 0x6000012c8030 file_wrapper @ 0x7f9cd908ea10 Thread: 922441 Log file @ 0x7ff858743828 "tmpr5xtirqi"
+    [ 5] @ 0x6000012c8030 Next: 0x6000012d0030 file_wrapper @ 0x7f9cda959010 Thread: 922443 Log file @ 0x7ff858743790 "tmp8nkwf_ha"
+    [ 6] @ 0x6000012d0030 Next: 0x6000012c4080 file_wrapper @ 0x7f9cda188a10 Thread: 922444 Log file @ 0x7ff8587436f8 "tmpq6rdub62"
+    [ 7] @ 0x6000012c4080 Next: 0x6000012c8020 file_wrapper @ 0x7f9cd9093c10 Thread: 922442 Log file @ 0x7ff858743660 "tmpzb1ts31_"
+    [ 8] @ 0x6000012c8020 Next: 0x6000012d0020 file_wrapper @ 0x7f9cda94ae10 Thread: 922444 Log file @ 0x7ff8587435c8 "tmpo4jmgf_m"
+    [ 9] @ 0x6000012d0020 Next: 0x6000012d0010 file_wrapper @ 0x7f9cda17b810 Thread: 922443 Log file @ 0x7ff858743530 "tmp7h4u72ox"
+    [10] @ 0x6000012d0010 Next: 0x6000012c4070 file_wrapper @ 0x7f9cda16c410 Thread: 922441 Log file @ 0x7ff858743498 "tmpza8b84x3"
+    [11] @ 0x6000012c4070 Next: 0x6000012c8010 file_wrapper @ 0x7f9cd9080210 Thread: 922442 Log file @ 0x7ff858743400 "tmpf404g_ft"
+    [12] @ 0x6000012c8010 Next: 0x6000012cc030 file_wrapper @ 0x7f9cda947a10 Thread: 922444 Log file @ 0x7ff858743368 "tmpmr70l6lg"
+    [13] @ 0x6000012cc030 Next: 0x6000012cc020 file_wrapper @ 0x7f9cdb836010 Thread: 922443 Log file @ 0x7ff8587432d0 "tmp09frq4sq"
+    [14] @ 0x6000012cc020 Next: 0x6000012c8000 file_wrapper @ 0x7f9cdb82f010 Thread: 922442 Log file @ 0x7ff858743238 "tmpsbpl8wk_"
+    [15] @ 0x6000012c8000 Next:            0x0 file_wrapper @ 0x7f9cda940610 Thread: 922441 Log file @ 0x7ff8587431a0 "tmpvlogy6lg"
+    wrapper_ll_dump(): Thread-B.0 DONE
+    --------------- cPyMemTrace.profile_ll_dump_to_stdout() DONE --------------
+
+.. raw:: latex
+
+    \end{landscape}
+
+
+TODO: Heron...
+
+.. _tech_notes-cpymemtrace_thread_performance:
+
+Reference Tracing Threaded Performance
+--------------------------------------
+
+Reference Tracing (``pymemtrace`` version 0.7+) can cope with multithreading applications.
+Some representative tests shows that the performance of the thread safe branch is within +/-10% of non-thread safe branch.
+So the mutexes do not have any significant cost.
+
+This describes a test of a multithreaded application with various Reference Tracing parameters.
+Th test in ``tests/test_cpymemtrace_perf.py`` creates and destroys multiple objects of ``StringAandTime`` that look
+like this:
+
+.. code-block:: python
+
+    class StringAndTime:
+        """Just a recognisable class with a datetime and a random string."""
+
+        def __init__(self, size: int):
+            self.now = datetime.datetime.now()
+            self.str = ''.join(random.choices(string.printable, k=size))
+
+This exercises multiple builtins and objects from the standard library.
+
+The following tests create and destroy 64 of these objects with a ``size`` of 65536.
+The threads share the work so with, say 32 threads each thread creates and destroys two ``StringAndTime`` objects.
+
+Single Threaded Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Here are the results of tracing with a single thread (without using the threading library):
+
+.. list-table:: **Ref Tracing Single Threaded Performance**
+   :widths: 30 15 15 15 15 50
+   :header-rows: 1
+
+   * - Setup
+     - Time (s)
+     - Time Rel.
+     - Log Size
+     - Log Lines
+     - Notes
+   * - No Tracing
+     - 0.618
+     - 1x
+     - 0
+     - 0
+     - Baseline execution.
+   * - Tracing, no builtins
+     - 0.799
+     - 1.29x
+     - 117kB
+     - 519
+     - Default.
+   * - Tracing, inc. builtins
+     - 69.9
+     - 113x
+     - 2.3GB
+     - 8m
+     - ``include_builtins=True``
+   * - Tracing, one type
+     - 0.735
+     - 1.19x
+     - 47kB
+     - 261
+     - ``include_tp_names=['StringAndTime']``
+   * - Tracing, one type, no GC
+     - 0.819
+     - 1.33x
+     - 47kB
+     - 261
+     - ``include_tp_names=['StringAndTime'], gc_collect_on_exit=-1``
+
+Conclusions:
+
+- Tracing builtins is very expensive and the log file is huge.
+- Tracing ignoring builtins imposes only a small overhead.
+- Tracing specified types makes a small improvement in the runtime and a much more focussed log.
+- Using GC does not add significant cost.
+
+Multi-Threaded Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The test for multiple threads looks like this:
+
+.. code-block:: python
+
+    def test_reference_tracing_baseline_performance_multi_threaded(
+            num_threads, count,
+    ):
+        threads = []
+        for i in range(num_threads):
+            threads.append(
+                threading.Thread(
+                    target=reference_tracing_push_pop_to_list,
+                    args=(
+                        reference_tracer, f'Thread-{chr(i + 65)}', count,
+                        TEST_OBJECT_MIN_SIZE, TEST_OBJECT_MAX_SIZE,
+                    ),
+                ),
+            ),
+        time_start = time.perf_counter()
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        time_exec = time.perf_counter() - time_start
+
+This is called with the pair ``(num_threads, count)`` in the sequence
+``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of total work is done for each test.
+
+
+.. list-table:: **Reference Tracing Comparative Threaded Performance**
+   :widths: 40 10 10 10 10 10 10 10
+   :header-rows: 1
+
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - No Tracing
+     - 1x
+     - 0.97x
+     - 0.96x
+     - 0.93x
+     - 0.96x
+     - 0.93x
+     - 0.94x
+   * - No Builtins
+     - 1.2x
+     - 1.3x
+     - 1.3x
+     - 1.3x
+     - 1.5x
+     - 1.7x
+     - 2.5x
+   * - With Builtins
+     - 130x
+     - 120x
+     - 120x
+     - 110x
+     - 120x
+     - 130x
+     - 160x
+   * - ``['StringAndTime',]``
+     - 1.2x
+     - 1.3x
+     - 1.3x
+     - 1.5x
+     - 1.5x
+     - 1.9x
+     - 2.4x
+   * - ``['StringAndTime',]``, No GC
+     - 1.2x
+     - 1.2x
+     - 1.2x
+     - 1.2x
+     - 1.4x
+     - 1.2x
+     - 1.2x
+
+Conclusions:
+
+- The number of threads does not have much effect on the performance.
+
+
 .. rubric:: Footnotes
 
 .. [#file_name_note] Log file names are simplified here for clarity.

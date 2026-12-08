@@ -11,6 +11,8 @@ import pytest
 
 from pymemtrace import cPyMemTrace
 
+# Set True to dump internal data structures.
+DUMP = True
 
 class StringAndTime:
     """Just a recognisable class with a datetime and a random string."""
@@ -51,9 +53,10 @@ def profiling_thread_worker(
         ) as profiler:
             assert profiler.log_file_path() == file.name
             profiling_or_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
-            # print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
-            # cPyMemTrace.profile_ll_dump_to_stdout(f'{thread_name}')
-            # print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
+            if DUMP:
+                print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
+                cPyMemTrace.profile_ll_dump_to_stdout(f'{thread_name}')
+                print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
         file.flush()
         result_dict['file_data'] = file.read()
 
@@ -116,10 +119,11 @@ def profiling_thread_worker_in_depth(
                 profiling_thread_worker_in_depth(
                     thread_name, depth - 1, count, min_size, max_size, result_dict
                 )
-            # else:
-            #     print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
-            #     cPyMemTrace.profile_ll_dump_to_stdout(f'{full_thread_name}')
-            #     print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
+            else:
+                if DUMP:
+                    print(' cPyMemTrace.profile_ll_dump_to_stdout() '.center(75, '-'))
+                    cPyMemTrace.profile_ll_dump_to_stdout(f'{full_thread_name}')
+                    print(' cPyMemTrace.profile_ll_dump_to_stdout() DONE '.center(75, '-'))
             profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict
@@ -173,9 +177,10 @@ def tracing_thread_worker(
         ) as profiler:
             assert profiler.log_file_path() == file.name
             profiling_or_tracing_push_pop_to_list(profiler, thread_name, count, min_size, max_size)
-            # print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
-            # cPyMemTrace.trace_ll_dump_to_stdout(f'{thread_name}')
-            # print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
+            if DUMP:
+                print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
+                cPyMemTrace.trace_ll_dump_to_stdout(f'{thread_name}')
+                print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
         file.flush()
         result_dict['file_data'] = file.read()
 
@@ -238,10 +243,11 @@ def tracing_thread_worker_in_depth(
                 profiling_thread_worker_in_depth(
                     thread_name, depth - 1, count, min_size, max_size, result_dict
                 )
-            # else:
-            #     print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
-            #     cPyMemTrace.trace_ll_dump_to_stdout(f'{full_thread_name}')
-            #     print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
+            else:
+                if DUMP:
+                    print(' cPyMemTrace.trace_ll_dump_to_stdout() '.center(75, '-'))
+                    cPyMemTrace.trace_ll_dump_to_stdout(f'{full_thread_name}')
+                    print(' cPyMemTrace.trace_ll_dump_to_stdout() DONE '.center(75, '-'))
             profiling_or_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict
@@ -377,10 +383,11 @@ def reference_tracing_thread_worker_in_depth(
                 reference_tracing_thread_worker_in_depth(
                     thread_name, depth - 1, count, min_size, max_size, result_dict
                 )
-            # else:
-            #     print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() '.center(75, '-'))
-            #     cPyMemTrace.reference_tracing_ll_dump_to_stdout(f'{full_thread_name}')
-            #     print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() DONE '.center(75, '-'))
+            else:
+                if DUMP:
+                    print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() '.center(75, '-'))
+                    cPyMemTrace.reference_tracing_ll_dump_to_stdout(f'{full_thread_name}')
+                    print(' cPyMemTrace.reference_tracing_ll_dump_to_stdout() DONE '.center(75, '-'))
             reference_tracing_push_pop_to_list(profiler, thread_name, count // 2, min_size, max_size)
         file.flush()
         assert f'{full_thread_name}.file_data' not in result_dict

@@ -26,6 +26,9 @@ TEST_BINARY_RANGE = tuple(1 << i for i in range(1 + int(math.log2(TEST_OBJECT_CO
 TEST_OBJECT_MIN_SIZE = 1 << 16
 TEST_OBJECT_MAX_SIZE = 1 << 16
 
+# Set True to dump internal data structures.
+DUMP = True
+
 # Test specifications used by pytest and __main__.
 
 # Baseline performance, single threaded, no  tracing.
@@ -187,11 +190,12 @@ def generic_tracing_push_pop_to_list(
         object_list.append(value)
     idx = len(object_list) - 1
 
-    if False and profiler is not None:
-        if type(profiler) == 'cPyMemTrace.ReferenceTracing':
-            print(f' reference_tracing_live_object_counts({thread_name}) '.center(75, '-'))
-            pprint.pprint(cPyMemTrace.reference_tracing_live_object_counts())
-            print(f' reference_tracing_live_object_counts({thread_name}) DONE '.center(75, '-'))
+    if profiler is not None:
+        if DUMP:
+            if type(profiler) == 'cPyMemTrace.ReferenceTracing':
+                print(f' reference_tracing_live_object_counts({thread_name}) '.center(75, '-'))
+                pprint.pprint(cPyMemTrace.reference_tracing_live_object_counts())
+                print(f' reference_tracing_live_object_counts({thread_name}) DONE '.center(75, '-'))
 
     while object_list:
         value = object_list.pop()
