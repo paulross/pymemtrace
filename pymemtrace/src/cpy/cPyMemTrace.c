@@ -447,6 +447,8 @@ trace_wrapper_write_event_time_to_event_text(cpyTraceFileWrapper *trace_wrapper)
 /**
  * Writes a formatted message to the log file.
  *
+ * NOTE: Not thread safe.
+ *
  * The form is:
  *
  * @code
@@ -1136,18 +1138,20 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
 static PyObject *
 get_log_file_path_profile(void) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_profile_ll, thread_id);
     if (wrapper) {
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return Py_BuildValue("s", wrapper->log_file_path);
     } else {
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         Py_RETURN_NONE;
     }
 }
@@ -1159,18 +1163,20 @@ static PyObject *
 get_log_file_path_trace(void) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *wrapper = wrapper_ll_get(static_trace_ll, thread_id);
     if (wrapper) {
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return Py_BuildValue("s", wrapper->log_file_path);
     } else {
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         Py_RETURN_NONE;
     }
 }
@@ -1314,10 +1320,10 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     if (self->py_specific_filename) {
@@ -1333,13 +1339,15 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
     }
     if (self->trace_file_wrapper == NULL) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return (PyObject *) self;
 }
 
@@ -1354,10 +1362,10 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the user.
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
 #if DEBUG
@@ -1390,7 +1398,8 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         }
 
         TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
 #if DEBUG
         fprintf(stdout, "ProfileObject_exit() ends for thread ID = %ld\n", thread_id);
         wrapper_ll_dump(static_profile_ll, "ProfileObject_exit() now ", stdout);
@@ -1405,7 +1414,8 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     fprintf(stdout, "ProfileObject_exit() ends for thread ID = %ld\n", thread_id);
     wrapper_ll_dump(static_profile_ll, "ProfileObject_exit() now ", stdout);
 #endif
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return NULL;
 }
 
@@ -1539,10 +1549,10 @@ static PyObject *
 TraceObject_enter(cpyProfileOrTraceObject *self) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     if (self->py_specific_filename) {
@@ -1555,12 +1565,14 @@ TraceObject_enter(cpyProfileOrTraceObject *self) {
     }
     if (self->trace_file_wrapper == NULL) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return (PyObject *) self;
 }
 
@@ -1574,10 +1586,10 @@ static PyObject *
 TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the users code.
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     // PyEval_SetTrace() will decrement the reference count that incremented by
@@ -1605,11 +1617,13 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
         }
 
         TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         Py_RETURN_FALSE;
     }
     PyErr_Format(PyExc_RuntimeError, "TraceObject.__exit__ has no cpyTraceFileWrapper");
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return NULL;
 }
 
@@ -4370,7 +4384,8 @@ py_rss_peak(void) {
 static PyObject *
 profile_wrapper_depth(void) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    return Py_BuildValue("n", wrapper_ll_length(static_profile_ll));
+    PyObject *ret = Py_BuildValue("n", wrapper_ll_length(static_profile_ll));
+    return ret;
 }
 
 /**
@@ -4383,24 +4398,30 @@ profile_wrapper_depth(void) {
  */
 static PyObject *
 profile_wrapper_log_path(void) {
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    PYMEMTRACE_DASSERT(!PyErr_Occurred());
+
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
     if (profile_wrapper && profile_wrapper->log_file_path) {
         PyObject *ret = Py_BuildValue("s", profile_wrapper->log_file_path);
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return ret;
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     Py_RETURN_NONE;
 }
 
 /**
  * This module level function writes a message to the current Profiler or Tracer log path.
+ *
+ * NOTE: Not thread safe. Caller must acquire a lock.
  *
  * @param _unused_module
  * @param py_message The message, a unicode string.
@@ -4440,10 +4461,10 @@ static PyObject *
 profile_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_message) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
@@ -4452,15 +4473,18 @@ profile_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_m
                 PyExc_ValueError,
                 "Trying to write to a profile log file when no reference tracer is active."
         );
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
     if (profile_trace_wrapper_write_message_to_log(profile_wrapper, py_message)) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     Py_RETURN_NONE;
 }
 
@@ -4483,19 +4507,21 @@ trace_wrapper_depth(void) {
  */
 static PyObject *
 trace_wrapper_log_path(void) {
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *profile_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
     if (profile_wrapper && profile_wrapper->log_file_path) {
         PyObject *ret = Py_BuildValue("s", profile_wrapper->log_file_path);
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return ret;
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     Py_RETURN_NONE;
 }
 
@@ -4510,10 +4536,10 @@ static PyObject *
 trace_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_message) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    // Obtain lock and thread ID.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
-    /* Every return must now invoke PyMutex_Unlock(&mutex_lock); */
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
     cpyTraceFileWrapper *trace_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
@@ -4522,15 +4548,18 @@ trace_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_mes
                 PyExc_ValueError,
                 "Trying to write to a trace log file when no reference tracer is active."
         );
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
     if (profile_trace_wrapper_write_message_to_log(trace_wrapper, py_message)) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
-        PyMutex_Unlock(&mutex_lock);
+        PYMEMTRACE_LOCK_RELEASE_LOCK;
+        PYMEMTRACE_LOCK_FREE_LOCK;
         return NULL;
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     Py_RETURN_NONE;
 }
 
@@ -4546,9 +4575,10 @@ trace_wrapper_write_message_to_log(PyObject *Py_UNUSED(module), PyObject *py_mes
 static PyObject *
 profile_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *kwds) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    // Obtain lock.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
 
     static char *kwlist[] = {"message", NULL};
     char *message = NULL;
@@ -4560,7 +4590,8 @@ profile_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject 
         /* Argument parsing failure. */
         PYMEMTRACE_DASSERT(PyErr_Occurred());
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return ret;
 }
 
@@ -4576,9 +4607,10 @@ profile_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject 
 static PyObject *
 trace_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *kwds) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    // Obtain lock.
-    PyMutex mutex_lock = {0};
-    PyMutex_Lock(&mutex_lock);
+    /* Obtain lock and thread ID. */
+    PYMEMTRACE_LOCK_DECLARE_LOCK;
+    PYMEMTRACE_LOCK_ACQUIRE_LOCK;
+    /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
 
     static char *kwlist[] = {"message", NULL};
     char *message = NULL;
@@ -4590,7 +4622,8 @@ trace_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *k
         /* Argument parsing failure. */
         PYMEMTRACE_DASSERT(PyErr_Occurred());
     }
-    PyMutex_Unlock(&mutex_lock);
+    PYMEMTRACE_LOCK_RELEASE_LOCK;
+    PYMEMTRACE_LOCK_FREE_LOCK;
     return ret;
 }
 

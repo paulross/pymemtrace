@@ -124,7 +124,7 @@
     #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 13
         /* Old style lock. */
         /* Local lock such as in a function. */
-        #define PYMEMTRACE_LOCK_DECLARE_LOCK PyThread_type_lock _mutex_lock = PyThread_allocate_lock();
+        #define PYMEMTRACE_LOCK_DECLARE_LOCK PyThread_type_lock _mutex_lock = PyThread_allocate_lock()
         #define PYMEMTRACE_LOCK_ACQUIRE_LOCK do {       \
         if (!PyThread_acquire_lock(&_mutex_lock, 0)) {  \
             Py_BEGIN_ALLOW_THREADS                      \
@@ -135,7 +135,7 @@
         #define PYMEMTRACE_LOCK_FREE_LOCK PyThread_free_lock(_mutex_lock); _mutex_lock = NULL
 
         /* A lock in an object. */
-        #define PYMEMTRACE_LOCK_DECLARE_LOCK_IN_PYOBJECT PyThread_type_lock _mutex_lock;
+        #define PYMEMTRACE_LOCK_DECLARE_LOCK_IN_PYOBJECT PyThread_type_lock _mutex_lock
         /* NOTE: Do not use this with a semicolon. */
         #define PYMEMTRACE_LOCK_ALLOCATE_LOCK_IN_PYOBJECT(obj) do {                     \
             (obj)->_mutex_lock = PyThread_allocate_lock()                               \
@@ -160,12 +160,12 @@
         /* New style mutex lock.
          * See: https://docs.python.org/3/c-api/synchronization.html
          */
-        #define PYMEMTRACE_LOCK_DECLARE_LOCK PyMutex _mutex_lock = {0};
+        #define PYMEMTRACE_LOCK_DECLARE_LOCK PyMutex _mutex_lock = {0}
         #define PYMEMTRACE_LOCK_ACQUIRE_LOCK PyMutex_Lock(&_mutex_lock)
         #define PYMEMTRACE_LOCK_RELEASE_LOCK PyMutex_Unlock(&_mutex_lock)
         #define PYMEMTRACE_LOCK_FREE_LOCK do { } while (0)
 
-        #define PYMEMTRACE_LOCK_DECLARE_LOCK_IN_PYOBJECT PyMutex _mutex_lock = {0};
+        #define PYMEMTRACE_LOCK_DECLARE_LOCK_IN_PYOBJECT PyMutex _mutex_lock = {0}
         /* NOTE: Do not use this with a semicolon. */
         #define PYMEMTRACE_LOCK_ALLOCATE_LOCK_IN_PYOBJECT(obj) do { } while (0)
         #define PYMEMTRACE_LOCK_ACQUIRE_LOCK_IN_PYOBJECT(obj) PyMutex_Lock(obj->_mutex_lock)
