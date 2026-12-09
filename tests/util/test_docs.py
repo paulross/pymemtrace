@@ -287,7 +287,7 @@ def profiling_table() -> typing.List[str]:
         table.append(row)
     return list_table_as_lines(
         'Profiling with Threading',
-        '30' + ' 15' * len(profiling_with_threading["d_rss_trigger"][d_rss_trigger]),
+        '50' + ' 15' * len(profiling_with_threading["d_rss_trigger"][d_rss_trigger]),
         table,
     )
 
@@ -391,7 +391,7 @@ def tracing_table() -> typing.List[str]:
         table.append(row)
     return list_table_as_lines(
         'Tracing with Threading',
-        '30' + ' 15' * len(tracing_with_threading["d_rss_trigger"][d_rss_trigger]),
+        '50' + ' 15' * len(tracing_with_threading["d_rss_trigger"][d_rss_trigger]),
         table,
     )
 
@@ -542,7 +542,7 @@ def reference_tracing_table() -> typing.List[str]:
         table.append(row)
     return list_table_as_lines(
         'Reference Tracing with Threading',
-        '30' + ' 15' * len(reference_tracing_with_threading[test_name]),
+        '50' + ' 15' * len(reference_tracing_with_threading[test_name]),
         table,
     )
 
