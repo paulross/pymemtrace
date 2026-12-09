@@ -2,17 +2,23 @@ import datetime
 import pprint
 import random
 import string
+import sys
 import tempfile
 import threading
 import time
 
+import pytest
+
 from pymemtrace import cPyMemTrace
+
 
 class StringAndTime:
     """Just a recognisable class with a datetime and a random string."""
+
     def __init__(self, size: int):
         self.now = datetime.datetime.now()
         self.str = ''.join(random.choices(string.printable, k=size))
+
 
 def reference_tracing_simple_thread_worker(thread_name, siz, sleep_before, sleep_mid, sleep_after):
     """Tests Reference Tracing with the include_builtins switch."""
@@ -20,7 +26,7 @@ def reference_tracing_simple_thread_worker(thread_name, siz, sleep_before, sleep
     time.sleep(sleep_before)
     with cPyMemTrace.ReferenceTracing(
             message=message,
-            include_tp_names=['StringAndTime', 'datetime.datetime',]
+            include_tp_names=['StringAndTime', 'datetime.datetime', ]
     ) as profiler:
         value = StringAndTime(siz)
         value_id = id(value)
@@ -35,12 +41,12 @@ def _test_simple_threading():
     threads = [
         threading.Thread(
             target=reference_tracing_simple_thread_worker,
-            args=('Thread-A', 1024**2, 0.0, 0.25, 0.0,),
+            args=('Thread-A', 1024 ** 2, 0.0, 0.25, 0.0,),
         ),
         threading.Thread(
             target=reference_tracing_simple_thread_worker,
             # args=('Thread-B', 1024**2, 0.125, 0.25, 0.25,),
-            args=('Thread-B', 1024**2, 1.125, 0.25, 0.25,),
+            args=('Thread-B', 1024 ** 2, 1.125, 0.25, 0.25,),
         ),
     ]
     # Start each thread
@@ -51,14 +57,14 @@ def _test_simple_threading():
         t.join()
 
 
-def reference_tracing_thread_worker(thread_name, count, min_size, max_size, result_dict:dict):
+def reference_tracing_thread_worker(thread_name, count, min_size, max_size, result_dict: dict):
     """Tests Reference Tracing with the include_builtins switch."""
     result_dict['thread_name'] = thread_name
     message = f'reference_tracing_thread_worker({thread_name}):'
     with tempfile.NamedTemporaryFile() as file:
         with cPyMemTrace.ReferenceTracing(
                 message=message, filepath=file.name,
-                include_tp_names=['StringAndTime', 'datetime.datetime',]
+                include_tp_names=['StringAndTime', 'datetime.datetime', ]
         ) as profiler:
             assert profiler.log_file_path() == file.name
             l = []
@@ -74,14 +80,19 @@ def reference_tracing_thread_worker(thread_name, count, min_size, max_size, resu
         file.flush()
         result_dict['file_data'] = file.read()
 
+
+@pytest.mark.skipif(not (sys.version_info.minor >= 13), reason='Python >= 3.13')
 def test_basic_reference_tracing_threading():
     result_dict_a = {}
     result_dict_b = {}
     result_dict_c = {}
     threads = [
-        threading.Thread(target=reference_tracing_thread_worker, args=('Thread-A', 4, 1 << 10, 1 <<14, result_dict_a,)),
-        threading.Thread(target=reference_tracing_thread_worker, args=('Thread-B', 4, 1 << 10, 1 <<14, result_dict_b,)),
-        threading.Thread(target=reference_tracing_thread_worker, args=('Thread-C', 4, 1 << 10, 1 <<14, result_dict_c,)),
+        threading.Thread(target=reference_tracing_thread_worker,
+                         args=('Thread-A', 4, 1 << 10, 1 << 14, result_dict_a,)),
+        threading.Thread(target=reference_tracing_thread_worker,
+                         args=('Thread-B', 4, 1 << 10, 1 << 14, result_dict_b,)),
+        threading.Thread(target=reference_tracing_thread_worker,
+                         args=('Thread-C', 4, 1 << 10, 1 << 14, result_dict_c,)),
     ]
     # Start each thread
     for t in threads:

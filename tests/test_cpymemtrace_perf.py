@@ -170,14 +170,25 @@ class StringAndTime:
         self.str = ''.join(random.choices(string.printable, k=size))
 
 
+if sys.version_info.minor >= 13:
+    GENERIC_TRACING_PROFILER_ARG_TYPE = typing.Optional[
+        typing.Union[
+            cPyMemTrace.Profile,
+            cPyMemTrace.Trace,
+            cPyMemTrace.ReferenceTracing,
+        ]
+    ]
+else:
+    GENERIC_TRACING_PROFILER_ARG_TYPE = typing.Optional[
+        typing.Union[
+            cPyMemTrace.Profile,
+            cPyMemTrace.Trace,
+        ]
+    ]
+
+
 def generic_tracing_push_pop_to_list(
-        profiler: typing.Optional[
-            typing.Union[
-                cPyMemTrace.Profile,
-                cPyMemTrace.Trace,
-                cPyMemTrace.ReferenceTracing,
-            ]
-        ],
+        profiler: GENERIC_TRACING_PROFILER_ARG_TYPE,
         thread_name: str, count: int, min_size: int, max_size: int
 ) -> None:
     """Creates a count of StringAndTime of min_size, max_size.
@@ -204,7 +215,7 @@ def generic_tracing_push_pop_to_list(
         idx -= 1
 
 
-# These are not that slow. Typically 0.5s each.
+# These are not that slow. Typically, 0.5s each.
 # @pytest.mark.slow
 @pytest.mark.parametrize(
     # Test parameters

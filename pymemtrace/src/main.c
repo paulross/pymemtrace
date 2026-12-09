@@ -153,6 +153,9 @@ int debug_pymemtrace_util(void) {
     length = create_filename_within_cwd('T', 2, path, sizeof(path));
     ret |= length != strlen(path);
     printf("Example of a file path in CWD [%lu]: %s\n", length, path);
+    length = create_filename_within_cwd('T', 2, path, sizeof(path));
+    ret |= length != strlen(path);
+    printf("Example of a file path in CWD [%lu]: %s\n", length, path);
     return ret;
 }
 
