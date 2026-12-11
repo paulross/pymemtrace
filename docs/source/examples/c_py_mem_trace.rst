@@ -542,7 +542,7 @@ Then a table of the count of creations and deletions by type:
       --include-untracked   Include untracked objects. These are objects that are
                             de-allocated with no corresponding allocation.
                             [default: False]
-      --include-historical  Ignore objects that were allocated and de-allocated
+      --include-historical  Include objects that were allocated and de-allocated
                             correctly. [default: False]
       --recurse-files       If True then recurse into child log files. [default:
                             False]

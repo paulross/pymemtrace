@@ -4,6 +4,7 @@ Provides gnuplot support to command line tools.
 import argparse
 import logging
 import os
+import shutil
 import subprocess
 import typing
 from functools import reduce
@@ -70,6 +71,8 @@ def invoke_gnuplot(
 
     Returns the gnuplot error code.
     """
+    assert len(table)
+    print(f'TRACE: invoke_gnuplot in directory {path}')
     logger.info('Writing gnuplot data "{}" in path {}'.format(name, path))
     os.makedirs(path, exist_ok=True)
     with open(os.path.join(path, f'{name}.dat'), 'w') as outfile:
@@ -78,11 +81,23 @@ def invoke_gnuplot(
         outfile.write(create_gnuplot_dat(table))
     with open(os.path.join(path, f'{name}.plt'), 'w') as outfile:
         outfile.write(plt)
-    proc = subprocess.Popen(
-        args=['gnuplot', '-p', f'{name}.plt'],
-        shell=False,
-        cwd=path,
-    )
+    args = ['gnuplot', f'{name}.plt']
+    print(f'TRACE: args: {args} cwd: {path}')
+    try:
+        proc = subprocess.Popen(
+            # args=[shutil.which('gnuplot'), '-p', f'{name}.plt'],
+            args=args,
+            shell=False,
+            cwd=path,
+        )
+    except Exception as err:
+        logger.exception('ERROR: gnuplot failed')
+        return -1
+    # proc = subprocess.run(
+    #     args=['gnuplot', '-p', f'{name}.plt'],
+    #     shell=False,
+    #     cwd=path,
+    # )
     try:
         # Timeout 10 seconds as curve fitting can take a while.
         stdout, stderr = proc.communicate(timeout=10)
@@ -92,7 +107,7 @@ def invoke_gnuplot(
         stdout, stderr = proc.communicate()
     logging.info(f'gnuplot stdout: {stdout}')
     if proc.returncode or stderr:
-        logging.error(f'gnuplot stderr: {stdout}')
+        logging.error(f'gnuplot returned error code {proc.returncode} stderr: {stdout}')
     return proc.returncode
 
 

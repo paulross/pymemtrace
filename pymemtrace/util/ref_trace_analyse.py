@@ -318,8 +318,8 @@ class LogFileResult:
             obj = self.live_objects[address]
             ret.append(f'    {_str_from_object(obj, show_full_path)}')
 
-        ret.append(f'Previous Objects, sorted by clock [{len(self.prev_objects)}]:')
         if include_historical:
+            ret.append(f'Previous Objects, sorted by clock [{len(self.prev_objects)}]:')
             # for address in sorted(self.prev_objects.keys()):
             #     for obj_pair in self.prev_objects[address]:
             #         ret.append(f'    {_str_from_object_pair(obj_pair, show_full_path)}')
@@ -436,7 +436,8 @@ def process_file(
     return result
 
 
-def process_file_path(file_path: str, include_untracked: bool, recurse_files: bool) -> LogFileResult:
+def process_file_path(file_path: str, include_untracked: bool, recurse_files: bool,
+                      gnuplot_path: str, gnuplot_types: str) -> LogFileResult:
     """Process the file path into a LogFileResult and return that."""
     with open(file_path) as file:
         logger.info(f'Starting log file: {file_path}')
@@ -444,6 +445,18 @@ def process_file_path(file_path: str, include_untracked: bool, recurse_files: bo
             file, file_path, os.path.getsize(file_path), include_untracked, recurse_files
         )
         logger.info(f'Finished log file: {file_path}')
+        if gnuplot_path:
+            tp_names = []
+            for tp_name in gnuplot_types.split(','):
+                tp_name = tp_name.strip()
+                if len(tp_name):
+                    tp_names.append(tp_name)
+            print(f'TRACE: {tp_names} {gnuplot_path}')
+            invoke_gnuplot(
+                result,
+                tp_names,
+                gnuplot_path,
+            )
         return result
 
 
@@ -454,7 +467,7 @@ set title "Memory and Live Object Count." font ",14"
 set xlabel "Elapsed Time (s)"
 # set mxtics 5
 # set xrange [0:3000]
-set xrange [0:]
+# set xrange [0:]
 # set xtics
 # set format x ""
 
@@ -502,8 +515,14 @@ def invoke_gnuplot(
     #     logger.error(f'Can not write gnuplot test file with error code {ret}')
     #     return ret
     if len(tp_names) == 0:
-        logger.error(f'Need a list of tp_names for gnuplot')
-        return -1
+        # logger.error(f'Need a list of tp_names for gnuplot')
+        # return -1
+        logger.warning(
+            'Plotting all tp_names.'
+            ' This will be large.'
+            ' Perhaps specify a list of tp_names for gnuplot with --gnuplot-types?'
+        )
+        tp_names = sorted(set([entry.type for entry in log_result.objects]))
     running_live_counts = {k: 0 for k in tp_names}
     table = []
     for entry in log_result.objects:
@@ -515,6 +534,9 @@ def invoke_gnuplot(
             row.append(entry.drss)
             table.append(row)
 
+    if len(table) == 0:
+        logger.error('No data to plot gnuplot with.')
+        return -1
     # Make the list of labels from the MSG: lines.
     label_lines = []
     # y_value = (0.5 * (log_result.rss_max - log_result.rss_min)) / 1024 ** 2
@@ -601,7 +623,7 @@ def main() -> int:
           --include-untracked   Include untracked objects. These are objects that are
                                 de-allocated with no corresponding allocation.
                                 [default: False]
-          --include-historical  Ignore objects that were allocated and de-allocated
+          --include-historical  Include objects that were allocated and de-allocated
                                 correctly. [default: False]
           --recurse-files       If True then recurse into child log files. [default:
                                 False]
@@ -635,7 +657,7 @@ def main() -> int:
     parser.add_argument(
         "--include-historical",
         action="store_true",
-        help="Ignore objects that were allocated and de-allocated correctly."
+        help="Include objects that were allocated and de-allocated correctly."
              " [default: %(default)s]",
     )
     parser.add_argument(
@@ -666,14 +688,14 @@ def main() -> int:
     # return 0
     time_start = time.perf_counter()
     print(f'File path: {args.log_path}')
-    result = process_file_path(args.log_path, args.include_untracked, args.recurse_files)
+    result = process_file_path(
+        args.log_path,
+        args.include_untracked,
+        args.recurse_files,
+        args.gnuplot_path,
+        args.gnuplot_types,
+    )
     print('\n'.join(result.long_str_list(args.full_path, args.include_historical)))
-    if args.gnuplot_path:
-        invoke_gnuplot(
-            result,
-            [v.strip() for v in args.gnuplot_types.split(',')],
-            args.gnuplot_path,
-        )
     print(f'Process time: {time.perf_counter() - time_start:.3f} (s)')
     return 0
 
