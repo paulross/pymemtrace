@@ -43,7 +43,7 @@
  * This contains the Python interface to the C reference tracer for Python 3.13+.
  * See https://docs.python.org/3/c-api/profiling.html#reference-tracing
  *
- * If available the macro \c REFERENCE_TRACING_AVAILABLE will be true.
+ * If available the macro \c PYMEMTRACE_REFERENCE_TRACING_AVAILABLE will be true.
  *
  * Monitored events are:
  *
@@ -51,7 +51,7 @@
  * \c PyRefTracer_DESTROY https://docs.python.org/3/c-api/profiling.html#c.PyRefTracer_DESTROY
  *
  * Possibly, with Python 3.15+: \c PyRefTracer_TRACKER_REMOVED https://docs.python.org/3/c-api/profiling.html#c.PyRefTracer_TRACKER_REMOVED
- * In that case the macro \c REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE will be true.
+ * In that case the macro \c PYMEMTRACE_REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE will be true.
  *
  * This is for Python 3.13+
  * Example: https://github.com/python/cpython/pull/115945/changes
@@ -85,27 +85,27 @@
 #include "pymemtrace_util.h"
 
 /// PYMEMTRACE_PATH_NAME_MAX_LENGTH is usually 4kB and that should be sufficient.
-#define PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH PYMEMTRACE_PATH_NAME_MAX_LENGTH
+#define PYMEMTRACE_EVENT_TEXT_MAX_LENGTH PYMEMTRACE_PATH_NAME_MAX_LENGTH
 
 /// Whether to write output.
 /// TODO: Remove this?
-#define PY_MEM_TRACE_WRITE_OUTPUT
-//#undef PY_MEM_TRACE_WRITE_OUTPUT
+#define PYMEMTRACE_WRITE_OUTPUT
+//#undef PYMEMTRACE_WRITE_OUTPUT
 
 /// Whether to write clock time.
 /// TODO: Remove this?
-#define PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
-//#undef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+#define PYMEMTRACE_WRITE_OUTPUT_CLOCK
+//#undef PYMEMTRACE_WRITE_OUTPUT_CLOCK
 
 /// Whether to write previous and next.
 // TODO: Remove this?
-#define PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
-//#undef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#define PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
+//#undef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
 
 /// Whether to write thread ID to the Profile/Trace log.
 /// TODO: Remove this?
-#define PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-//#undef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+#define PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+//#undef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
 
 #if __STDC_VERSION__ < 199901L
 # if __GNUC__ >= 2
@@ -117,28 +117,28 @@
 
 /* Tracing reference counts. */
 #if 0
-#define TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(op)                                    \
+#define PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(op)                                    \
     fprintf(stdout, "TRACE: %50s() BEG REFCNT %12p %10zd\n", __func__, (void *)op, Py_REFCNT(op))
 
-#define TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(op)                                    \
+#define PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(op)                                    \
     fprintf(stdout, "TRACE: %50s() END REFCNT %12p %10zd\n", __func__, (void *)op, Py_REFCNT(op))
 
-#define TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self)                         \
+#define PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self)                         \
     fprintf(stdout, "TRACE: %50s() BEG REFCNT %12p %10zd trace_file_wrapper REFCNT %10zd\n",    \
         __func__, (void *)self, Py_REFCNT(self),                                            \
         self->trace_file_wrapper ? Py_REFCNT(self->trace_file_wrapper) : -1                     \
     )
 
-#define TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self)                         \
+#define PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self)                         \
     fprintf(stdout, "TRACE: %50s() END REFCNT %12p %10zd trace_file_wrapper REFCNT %10zd\n",    \
         __func__, (void *)self, Py_REFCNT(self),                                            \
         self->trace_file_wrapper ? Py_REFCNT(self->trace_file_wrapper) : -1                     \
     )
 #else
-#define TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(op)
-#define TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(op)
-#define TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(op)
-#define TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(op)
+#define PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(op)
+#define PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(op)
+#define PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(op)
+#define PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(op)
 #endif
 
 /** Backwards compatibility for object members for Python versions prior to 3.12.
@@ -200,7 +200,7 @@ static const char *MARKER_LOG_FILE_END = "EOF";
  *
  * Here these are trimmed to be a maximum of 8 long.
  */
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT
+#ifdef PYMEMTRACE_WRITE_OUTPUT
 static const char *WHAT_STRINGS[] = {
         "CALL",
         "EXCEPT",
@@ -347,7 +347,7 @@ typedef struct {
      * Default is -1. See cpyProfileOrTraceObject_init() and TraceObject_init().
      */
     int d_rss_trigger;
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT
+#ifdef PYMEMTRACE_WRITE_OUTPUT
     /**
      * The event number of the last output to the log file.
      */
@@ -355,7 +355,7 @@ typedef struct {
     /**
      * Buffer to compose event texts.
      */
-    char event_text[PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH];
+    char event_text[PYMEMTRACE_EVENT_TEXT_MAX_LENGTH];
 #endif
     /** The thread ID that created this. */
     tThreadID thread_id;
@@ -375,13 +375,13 @@ typedef struct {
 static void
 trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper, PyFrameObject *frame,
                                              int what, PyObject *arg) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(trace_wrapper);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(trace_wrapper);
     size_t rss = getCurrentRSS_alternate();
     long d_rss = rss - trace_wrapper->last_reported_rss;
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+#ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
     double clock_time = (double) clock() / CLOCKS_PER_SEC;
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-12.6f %10ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              clock_time,
@@ -392,7 +392,7 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
              py_frame_get_python_function_name_with_profile_trace_args(frame, what, arg),
              rss, d_rss);
 #else
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-12.6f %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              clock_time, WHAT_STRINGS[what],
@@ -402,22 +402,22 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
              rss, d_rss);
 #endif
 #else
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %10ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              get_current_thread_id(),
              WHAT_STRINGS[what], py_frame_get_python_file_name(frame), py_frame_get_line_number(frame),
              py_frame_get_python_function_name(frame, what, arg), rss, d_rss);
 #else
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              WHAT_STRINGS[what], py_frame_get_python_file_name(frame), py_frame_get_line_number(frame),
              py_frame_get_python_function_name(frame, what, arg), rss, d_rss);
 #endif
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
+#endif // PYMEMTRACE_WRITE_OUTPUT_CLOCK
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
 }
 
 /**
@@ -428,20 +428,20 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
  */
 static void
 trace_wrapper_write_event_time_to_event_text(cpyTraceFileWrapper *trace_wrapper) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(trace_wrapper);
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(trace_wrapper);
+#ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
     double clock_time = (double) clock() / CLOCKS_PER_SEC;
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-12.6f",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              clock_time);
 #else
-    snprintf(trace_wrapper->event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              );
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
+#endif // PYMEMTRACE_WRITE_OUTPUT_CLOCK
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
 }
 
 /**
@@ -467,7 +467,7 @@ trace_wrapper_write_message_to_log_file(
         int include_prefix,
         int newline
 ) {
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT
+#ifdef PYMEMTRACE_WRITE_OUTPUT
     PYMEMTRACE_DASSERT(trace_wrapper->file);
     if (include_prefix) {
         fputs("MSG:  ", trace_wrapper->file);
@@ -479,7 +479,7 @@ trace_wrapper_write_message_to_log_file(
     if (newline) {
         fputc('\n', trace_wrapper->file);
     }
-#endif // PY_MEM_TRACE_WRITE_OUTPUT
+#endif // PYMEMTRACE_WRITE_OUTPUT
 }
 
 /**
@@ -489,7 +489,7 @@ trace_wrapper_write_message_to_log_file(
  */
 static void
 cpyTraceFileWrapper_close_file(cpyTraceFileWrapper *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     if (self->file) {
         // Write LAST event
         fputs("LAST: ", self->file);
@@ -504,7 +504,7 @@ cpyTraceFileWrapper_close_file(cpyTraceFileWrapper *self) {
         fprintf(stdout, "DEBUG: Profile/Trace closed log file \"%s\"\n", self->log_file_path);
 #endif
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
 }
 
 /**
@@ -514,14 +514,14 @@ cpyTraceFileWrapper_close_file(cpyTraceFileWrapper *self) {
  */
 static void
 cpyTraceFileWrapper_dealloc(cpyTraceFileWrapper *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     if (self->file) {
         cpyTraceFileWrapper_close_file(self);
     }
     free(self->log_file_path);
     self->log_file_path = NULL;
     PyObject_Del((PyObject *) self);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
 }
 
 /**
@@ -542,7 +542,7 @@ cpyTraceFileWrapper_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyObject 
         self->log_file_path = NULL;
         self->thread_id = get_current_thread_id();
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return (PyObject *) self;
 }
 
@@ -621,10 +621,10 @@ cpyTraceFileWrapper_write_to_log(cpyTraceFileWrapper *self, PyObject *op) {
         );
         return NULL;
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     Py_UCS1 *c_str = PyUnicode_1BYTE_DATA(op);
     fprintf(self->file, "%s\n", c_str);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     Py_RETURN_NONE;
 }
 
@@ -651,10 +651,10 @@ cpyTraceFileWrapper_write_message_to_log(cpyTraceFileWrapper *self, PyObject *op
         );
         return NULL;
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     Py_UCS1 *c_str = PyUnicode_1BYTE_DATA(op);
     trace_wrapper_write_message_to_log_file(self, (char *) c_str, 1, 1);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     Py_RETURN_NONE;
 }
 
@@ -957,11 +957,11 @@ trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObje
 
     cpyTraceFileWrapper *trace_wrapper = (cpyTraceFileWrapper *) pobj;
     size_t rss = getCurrentRSS_alternate();
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT
+#ifdef PYMEMTRACE_WRITE_OUTPUT
     long d_rss_to_report = rss - trace_wrapper->last_reported_rss;
     if (trace_or_profile_must_write_previous(trace_wrapper, d_rss_to_report)) {
         // Previous event.
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
         fputs("PREV: ", trace_wrapper->file);
 #endif
         fputs(trace_wrapper->event_text, trace_wrapper->file);
@@ -969,7 +969,7 @@ trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObje
     }
     if (trace_or_profile_must_write_next(trace_wrapper, d_rss_to_report)) {
         // NOTE: Ignore event number 0 as that is covered by "FRST:" below.
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
         PYMEMTRACE_DASSERT(trace_wrapper->file);
         fputs("NEXT: ", trace_wrapper->file);
 #endif
@@ -979,7 +979,7 @@ trace_or_profile_function(PyObject *pobj, PyFrameObject *frame, int what, PyObje
         trace_wrapper->previous_event_number = trace_wrapper->event_number;
         trace_wrapper->last_reported_rss = rss;
     }
-#endif // PY_MEM_TRACE_WRITE_OUTPUT
+#endif // PYMEMTRACE_WRITE_OUTPUT
     trace_wrapper->event_number++;
     trace_wrapper->rss = rss;
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
@@ -1066,9 +1066,9 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
                 fprintf(trace_wrapper->file, "%s\n", message);
             }
             fprintf(trace_wrapper->file, "%s\n", MARKER_LOG_FILE_START);
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
+#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %10s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
@@ -1077,8 +1077,8 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
                     "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif
-#else // ! PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#else // ! PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
@@ -1087,11 +1087,11 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-#else // ! PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
+#endif // PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#else // ! PYMEMTRACE_WRITE_OUTPUT_CLOCK
+#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
 #else
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
+#ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
@@ -1099,9 +1099,9 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
             fprintf(trace_wrapper->file, "%-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_PREV_NEXT
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_THREAD_ID
-#endif // PY_MEM_TRACE_WRITE_OUTPUT_CLOCK
+#endif // PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
+#endif // PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#endif // PYMEMTRACE_WRITE_OUTPUT_CLOCK
             fputs("FRST: ", trace_wrapper->file);
             trace_wrapper_write_frame_data_to_event_text(trace_wrapper, PyEval_GetFrame(), PyTrace_LINE, Py_None);
             fputs(trace_wrapper->event_text, trace_wrapper->file);
@@ -1114,7 +1114,7 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
             } else {
                 trace_wrapper->d_rss_trigger = d_rss_trigger;
             }
-#ifdef PY_MEM_TRACE_WRITE_OUTPUT
+#ifdef PYMEMTRACE_WRITE_OUTPUT
             trace_wrapper->previous_event_number = 0;
 #endif
         } else {
@@ -1201,12 +1201,12 @@ typedef struct {
  */
 static void
 cpyProfileOrTraceObject_dealloc(cpyProfileOrTraceObject *self) {
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     free(self->message);
     Py_XDECREF(self->py_specific_filename);
     Py_XDECREF(self->trace_file_wrapper);
     Py_TYPE(self)->tp_free((PyObject *) self);
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
 }
 
 /**
@@ -1222,11 +1222,11 @@ cpyProfileOrTraceObject_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyObj
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     cpyProfileOrTraceObject *self = (cpyProfileOrTraceObject *) type->tp_alloc(type, 0);
     if (self) {
-        TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+        PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
         self->message = NULL;
         self->py_specific_filename = NULL;
         self->trace_file_wrapper = NULL;
-        TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+        PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
     }
     return (PyObject *) self;
 }
@@ -1242,7 +1242,7 @@ cpyProfileOrTraceObject_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyObj
 static int
 cpyProfileOrTraceObject_init(cpyProfileOrTraceObject *self, PyObject *args, PyObject *kwds) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     static char *kwlist[] = {"d_rss_trigger", "message", "filepath", NULL};
     int d_rss_trigger = -1;
     char *message = NULL;
@@ -1263,7 +1263,7 @@ cpyProfileOrTraceObject_init(cpyProfileOrTraceObject *self, PyObject *args, PyOb
         }
     }
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
     return 0;
 }
 
@@ -1317,7 +1317,7 @@ py_attach_profile_function(int d_rss_trigger, const char *message, const char *s
  */
 static PyObject *
 ProfileObject_enter(cpyProfileOrTraceObject *self) {
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
     /* Obtain lock and thread ID. */
@@ -1345,7 +1345,7 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
     PYMEMTRACE_LOCK_RELEASE_LOCK;
     PYMEMTRACE_LOCK_FREE_LOCK;
     return (PyObject *) self;
@@ -1359,7 +1359,7 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
  */
 static PyObject *
 ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the user.
 
     /* Obtain lock and thread ID. */
@@ -1397,7 +1397,7 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
             );
         }
 
-        TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+        PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
         PYMEMTRACE_LOCK_RELEASE_LOCK;
         PYMEMTRACE_LOCK_FREE_LOCK;
 #if DEBUG
@@ -1409,7 +1409,7 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     PyErr_Format(PyExc_RuntimeError, "TraceObject.__exit__ has no cpyTraceFileWrapper");
     PyEval_SetProfile(NULL, NULL);
     Py_DECREF(self);
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
 #if DEBUG
     fprintf(stdout, "ProfileObject_exit() ends for thread ID = %ld\n", thread_id);
     wrapper_ll_dump(static_profile_ll, "ProfileObject_exit() now ", stdout);
@@ -1616,7 +1616,7 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
             );
         }
 
-        TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+        PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
         PYMEMTRACE_LOCK_RELEASE_LOCK;
         PYMEMTRACE_LOCK_FREE_LOCK;
         Py_RETURN_FALSE;
@@ -1695,7 +1695,7 @@ static PyTypeObject cpyTraceObjectType = {
 /**
  * See https://docs.python.org/3/c-api/profiling.html#reference-tracing
  */
-#define REFERENCE_TRACING_AVAILABLE PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 13
+#define PYMEMTRACE_REFERENCE_TRACING_AVAILABLE PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 13
 
 /**
  * Note: The Python documentation wrongly states that \c PyRefTracer_TRACKER_REMOVED
@@ -1704,11 +1704,11 @@ static PyTypeObject cpyTraceObjectType = {
  *
  * See: https://docs.python.org/3/c-api/profiling.html#c.PyRefTracer_TRACKER_REMOVED
  */
-#define REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 15
+#define PYMEMTRACE_REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 15
 
 // MARK: ReferenceTracingSimple
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /* Allow setup.py to override this with extra_compile_args */
 #ifndef PYMEMTRACE_THREAD_SUPPORT_REFERENCE_TRACE
@@ -1729,14 +1729,14 @@ static PyTypeObject cpyTraceObjectType = {
 #endif
 
 /** Allow setup.py to predefine this macro. */
-#ifndef REFERENCE_TRACING_TRACE_FILE_OPS
-#define REFERENCE_TRACING_TRACE_FILE_OPS 0
-#endif // REFERENCE_TRACING_TRACE_FILE_OPS
+#ifndef PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
+#define PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS 0
+#endif // PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
 
 /** Allow setup.py to predefine this macro. */
-#ifndef REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-#define REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID 1
-#endif // REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#ifndef PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#define PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID 1
+#endif // PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
 
 /**
  * Returns the function name in a static C buffer.
@@ -1962,13 +1962,13 @@ typedef struct {
  */
 static void
 cpyReferenceTracingSimple_dealloc(cpyReferenceTracingSimple *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     if (self->data) {
         free(self->data);
         self->data = NULL;
     }
     PyObject_Del((PyObject *) self);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
 }
 
 /**
@@ -1994,7 +1994,7 @@ cpyReferenceTracingSimple_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyO
         self->data->count_new = 0;
         self->data->count_del = 0;
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return (PyObject *) self;
 }
 
@@ -2009,14 +2009,14 @@ cpyReferenceTracingSimple_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyO
 static int
 cpyReferenceTracingSimple_init(cpyReferenceTracingSimple *Py_UNUSED(self), PyObject *args, PyObject *kwds) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     static char *kwlist[] = {NULL};
 
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "", kwlist)) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
         return -1;
     }
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
     return 0;
 }
 
@@ -2048,7 +2048,7 @@ static PyMemberDef cpyReferenceTracingSimple_members[] = {
  */
 static PyObject *
 cpyReferenceTracingSimple_enter(cpyReferenceTracingSimple *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     /* Clear the existing tracer. */
     if (PyRefTracer_SetTracer(NULL, NULL)) {
@@ -2064,7 +2064,7 @@ cpyReferenceTracingSimple_enter(cpyReferenceTracingSimple *self) {
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return (PyObject *) self;
 }
 
@@ -2082,7 +2082,7 @@ cpyReferenceTracingSimple_enter(cpyReferenceTracingSimple *self) {
  */
 static PyObject *
 cpyReferenceTracingSimple_exit(cpyReferenceTracingSimple *self, PyObject *Py_UNUSED(args)) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     // No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the users code.
     /* De-registers the existing tracer. */
     if (PyRefTracer_SetTracer(NULL, NULL)) {
@@ -2112,7 +2112,7 @@ cpyReferenceTracingSimple_exit(cpyReferenceTracingSimple *self, PyObject *Py_UNU
         Py_RETURN_FALSE;
     }
     PyErr_Format(PyExc_RuntimeError, "ReferenceTracingSimple.__exit__ has no cpyTraceFileWrapper");
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return NULL;
 }
 
@@ -2290,10 +2290,10 @@ static PyTypeObject cpyReferenceTracingSimpleType = {
         .tp_methods = cpyReferenceTracingSimple_methods,
 };
 
-#endif // #if REFERENCE_TRACING_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 // MARK: Reference Tracing to a file
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /**
  * Ref Trace Log Allocations Magic Number -> 'RTLA'
@@ -2650,8 +2650,8 @@ static const char *REFERENCE_TRACING_EVENT_NAME_STRINGS[] = {
 };
 #endif
 
-#define REFERENCE_TRACING_GET_SIZEOF 0
-#define REFERENCE_TRACING_GET_SIZEOF_TRACE 1
+#define PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF 0
+#define PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE 1
 
 /**
  * Returns the size of a Python object by calling \c sys.getsizeof().
@@ -2660,28 +2660,28 @@ static const char *REFERENCE_TRACING_EVENT_NAME_STRINGS[] = {
  * @param obj The Python object.
  * @return The result of \c sys.getsizeof() or 0 on failure.
  */
-#if REFERENCE_TRACING_GET_SIZEOF
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
 static long
 sys_getsizeof(PyObject* Py_UNUSED(obj)) {
     long ret = -1;
-#if REFERENCE_TRACING_GET_SIZEOF
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
     PYMEMTRACE_DASSERT(obj);
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     printf(
         "TRACE: %s()#%d %p type: %s refcnt %zd\n",
         __func__, __LINE__, (void *)obj, Py_TYPE(obj)->tp_name, Py_REFCNT(obj)
     );
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     if (Py_REFCNT(obj) == 0) {
         return -2;
     }
     Py_INCREF(obj);
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     printf(
             "TRACE: %s()#%d %p type: %s refcnt %zd\n",
             __func__, __LINE__, (void *)obj, Py_TYPE(obj)->tp_name, Py_REFCNT(obj)
     );
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
 //    if (strcmp(Py_TYPE(obj)->tp_name, "frame") == 0) {
 //        return -1;
 //    }
@@ -2692,48 +2692,48 @@ sys_getsizeof(PyObject* Py_UNUSED(obj)) {
 //        return -3;
 //    }
     PyObject *sys_module = PyImport_ImportModule("sys");
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     printf(
             "TRACE: %s()#%d %p type: %s refcnt %zd\n",
             __func__, __LINE__, (void *)sys_module, Py_TYPE(sys_module)->tp_name, Py_REFCNT(sys_module)
     );
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     if (sys_module) {
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
         printf("WTF\n");
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
         PyObject *result = PyObject_CallMethod(sys_module, "getsizeof", "O", obj);
         if (result) {
             ret = PyLong_AsLong(result);
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
             printf(
                     "TRACE: %s()#%d %p ret: %ld\n",
                     __func__, __LINE__, (void *)result, ret
             );
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
             Py_DECREF(result);
         }
         Py_DECREF(sys_module);
     }
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     printf(
             "TRACE: %s()#%d %p type: %s refcnt %zd\n",
             __func__, __LINE__, (void *)obj, Py_TYPE(obj)->tp_name, Py_REFCNT(obj)
     );
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     Py_DECREF(obj);
-#if REFERENCE_TRACING_GET_SIZEOF_TRACE
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
     printf("TRACE: %s()#%d returns %ld\n", __func__, __LINE__, ret);
-#endif // REFERENCE_TRACING_GET_SIZEOF_TRACE
-#endif // REFERENCE_TRACING_GET_SIZEOF
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF_TRACE
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
     return ret;
 }
-#endif // #if REFERENCE_TRACING_GET_SIZEOF
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
 
 /**
  * Buffer for composing lines for the log file.
  */
-static char reference_tracing_event_text[PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH];
+static char reference_tracing_event_text[PYMEMTRACE_EVENT_TEXT_MAX_LENGTH];
 
 /**
  * Format and write a prefix and message to the log file.
@@ -2753,18 +2753,18 @@ cpyReferenceTracing_write_c_prefix_and_message_to_log(struct reference_tracing_d
     /* I suspect that this is undefined if the write buffer is the read buffer. */
     PYMEMTRACE_DASSERT(message != reference_tracing_event_text);
 
-#if REFERENCE_TRACING_TRACE_FILE_OPS
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
     fprintf(
         stdout,
-        "DEBUG: REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu writing message to log file at %p %s#%d\n",
+        "DEBUG: PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu writing message to log file at %p %s#%d\n",
         get_current_thread_id(), (void *)data->log_file, __func__, __LINE__
     );
 #endif
     int ret = 0;
     if (prefix) {
         double clock_time = (double) clock() / CLOCKS_PER_SEC;
-#if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-        ret = snprintf(reference_tracing_event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+        ret = snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
                        "%s: %12.6f %10ld # %s",
                        prefix,
                        clock_time,
@@ -2772,7 +2772,7 @@ cpyReferenceTracing_write_c_prefix_and_message_to_log(struct reference_tracing_d
                        message
         );
 #else
-        ret = snprintf(reference_tracing_event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+        ret = snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
                        "%s: %12.6f # %s",
                        prefix,
                        clock_time,
@@ -2828,7 +2828,7 @@ static int reference_tracing_call_back_is_active = 0;
  *
  * It is reccomended to set this to zero.
  */
-#define PY_MEM_TRACE_TREAT_DATETIME_AS_BUILTIN 0
+#define PYMEMTRACE_TREAT_DATETIME_AS_BUILTIN 0
 
 /**
  * Returns non-zero if the Python object is one of the selected builtins.
@@ -2948,7 +2948,7 @@ reference_trace_is_builtin_pre_suspend(PyObject *op) {
  * @param op The Python object to check.
  * @return 1 if a builtin, 0 otherwise.
  */
-#if PY_MEM_TRACE_TREAT_DATETIME_AS_BUILTIN
+#if PYMEMTRACE_TREAT_DATETIME_AS_BUILTIN
 static int
 reference_trace_is_builtin_post_suspend(PyObject *op) {
     PYMEMTRACE_DASSERT(op);
@@ -2978,7 +2978,7 @@ reference_trace_is_builtin_post_suspend(PyObject *op) {
     }
     return 0;
 }
-#else /* ! PY_MEM_TRACE_TREAT_DATETIME_AS_BUILTIN */
+#else /* ! PYMEMTRACE_TREAT_DATETIME_AS_BUILTIN */
 
 static int
 reference_trace_is_builtin_post_suspend(PyObject *Py_UNUSED(op)) {
@@ -2986,7 +2986,7 @@ reference_trace_is_builtin_post_suspend(PyObject *Py_UNUSED(op)) {
     return 0;
 }
 
-#endif /* PY_MEM_TRACE_TREAT_DATETIME_AS_BUILTIN */
+#endif /* PYMEMTRACE_TREAT_DATETIME_AS_BUILTIN */
 
 /**
  * Returns 1 if the \c sequence contains the object type name, 0 otherwise.
@@ -3112,7 +3112,7 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
     PYMEMTRACE_DASSERT(event == PyRefTracer_CREATE || event == PyRefTracer_DESTROY);
 #endif
 
-#if REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE
     PYMEMTRACE_DASSERT(event == PyRefTracer_CREATE || event == PyRefTracer_DESTROY || event == PyRefTracer_TRACKER_REMOVED);
     if (event == PyRefTracer_TRACKER_REMOVED) {
         /* Here we must do nothing as the PyRefTracer_SetTracer(NULL, NULL)
@@ -3124,7 +3124,7 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
          */
         return 0;
     }
-#endif // #if REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_TRACKER_REMOVED_AVAILABLE
     PYMEMTRACE_DASSERT(obj);
     PYMEMTRACE_DASSERT(data);
     PYMEMTRACE_DASSERT(data == reference_tracing_ll);
@@ -3285,10 +3285,10 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
     data_alias->rss = rss;
 
     /* Write the event type and update the hash table of types -> count. */
-#if REFERENCE_TRACING_TRACE_FILE_OPS
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
     fprintf(
         stdout,
-        "DEBUG: REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu writing %d event to log file at %p %s#%d\n",
+        "DEBUG: PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu writing %d event to log file at %p %s#%d\n",
         get_current_thread_id(), event, (void *)data_alias->log_file, __func__, __LINE__
     );
 #endif
@@ -3323,13 +3323,13 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
      * as that needs a profile/trace event "what" and a PyObject *argument.
      * This uses py_frame_get_python_function_name instead.
      */
-#if REFERENCE_TRACING_GET_SIZEOF
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
     long object_size = sys_getsizeof(obj);
     // Should match:
     //     fprintf(self->data->log_file, "HDR: %12s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
     //            "Clock", "Address", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
     //    );
-    snprintf(event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              " %12.6f %16p %16ld %16ld %-32s %-80s %4d %-40s %16zd %16ld",
              clock_time,
              (void *)obj,
@@ -3355,8 +3355,8 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
     //     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
     //            "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     //    );
-#if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-    snprintf(reference_tracing_event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+    snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              " %12.6f %10ld %16p %16ld %16ld %-32s %-80s %4d %-40s %16zd %16ld",
              clock_time,
              get_current_thread_id(),
@@ -3376,7 +3376,7 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
     //     fprintf(self->data->log_file, "HDR: %12s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
     //            "Clock", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     //    );
-    snprintf(reference_tracing_event_text, PY_MEM_TRACE_EVENT_TEXT_MAX_LENGTH,
+    snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              " %12.6f %16p %16ld %16ld %-32s %-80s %4d %-40s %16zd %16ld",
              clock_time,
              (void *) obj,
@@ -3391,7 +3391,7 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
              d_rss
     );
 #endif
-#endif // REFERENCE_TRACING_GET_SIZEOF
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
     Py_XDECREF(frame);
     PYMEMTRACE_DASSERT(data_alias);
     PYMEMTRACE_DASSERT(data_alias->log_file);
@@ -3440,16 +3440,16 @@ typedef struct {
  */
 static void
 cpyReferenceTracing_dealloc(cpyReferenceTracing *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     if (self->data) {
         if (self->data->log_file) {
             // Write a final line
             fputs(MARKER_LOG_FILE_END, self->data->log_file);
             fputc('\n', self->data->log_file);
-#if REFERENCE_TRACING_TRACE_FILE_OPS
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
             fprintf(
                 stdout,
-                "DEBUG: REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu closing log file at %p %s#%d\n",
+                "DEBUG: PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu closing log file at %p %s#%d\n",
                 get_current_thread_id(), (void *)self->data->log_file, __func__, __LINE__
             );
 #endif
@@ -3475,7 +3475,7 @@ cpyReferenceTracing_dealloc(cpyReferenceTracing *self) {
     self->py_specific_filename = NULL;
     free(self->message);
     PyObject_Del((PyObject *) self);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
 }
 
 /**
@@ -3512,7 +3512,7 @@ cpyReferenceTracing_new(PyTypeObject *type, PyObject *Py_UNUSED(args), PyObject 
         /* Default to a full gc.collect() */
         self->gc_collect_on_exit = 2;
     }
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     return (PyObject *) self;
 }
 
@@ -3567,7 +3567,7 @@ cpyReferenceTracing_init(cpyReferenceTracing *self, PyObject *args, PyObject *kw
     PYMEMTRACE_DASSERT(self->data);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_BEG(self);
     static char *kwlist[] = {
             "message", "filepath",
             "include_builtins", "exclude_tp_names",
@@ -3648,7 +3648,7 @@ cpyReferenceTracing_init(cpyReferenceTracing *self, PyObject *args, PyObject *kw
         return -6;
     }
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
+    PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
     return 0;
 }
 
@@ -3694,9 +3694,9 @@ cpyReferenceTracing_write_python_message_to_log(cpyReferenceTracing *self, PyObj
         return NULL;
     }
     Py_UCS1 *c_str = PyUnicode_1BYTE_DATA(op);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     cpyReferenceTracing_write_c_message_to_log(self->data, (char *) c_str);
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     Py_RETURN_NONE;
 }
 
@@ -3773,7 +3773,7 @@ reference_tracing_write_suspension_message_in_old_file(tThreadID thread_id, char
  */
 static PyObject *
 cpyReferenceTracing_enter(cpyReferenceTracing *self) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
 
 #if DEBUG && REFERENCE_TRACING_LL_DUMP
@@ -3824,7 +3824,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
         PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
-#if DEBUG && REFERENCE_TRACING_TRACE_FILE_OPS
+#if DEBUG && PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
     fprintf(stdout, "DEBUG: Reference Tracing opening log file \"%s\"\n", new_log_filename);
 //    fprintf(stdout, "DEBUG: Reference Trace self->data->log_file_name \"%s\"\n", self->data->log_file_name);
 #endif
@@ -3834,10 +3834,10 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
         PyMutex_Unlock(&mutex_lock);
         return NULL;
     }
-#if REFERENCE_TRACING_TRACE_FILE_OPS
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
     fprintf(
         stdout,
-        "DEBUG: REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu opened log file at %p %s#%d\n",
+        "DEBUG: PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu opened log file at %p %s#%d\n",
         thread_id, (void *)self->data->log_file, __func__, __LINE__
     );
 #endif
@@ -3853,8 +3853,8 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
     /* Write the header. */
     fputs(MARKER_LOG_FILE_START, self->data->log_file);
     fputc('\n', self->data->log_file);
-#if REFERENCE_TRACING_GET_SIZEOF
-#if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
         "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
@@ -3864,7 +3864,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
     );
 #endif
 #else
-#if REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
             "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
@@ -3873,7 +3873,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
             "Clock", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
 #endif
-#endif // REFERENCE_TRACING_GET_SIZEOF
+#endif // PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
     /* Push the data onto the head of the linked list. */
     reference_tracing_ll_push(self->data);
     /* Register the existing tracer. */
@@ -3884,7 +3884,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
     }
     Py_INCREF(self);
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
 #if DEBUG && REFERENCE_TRACING_LL_DUMP
     reference_tracing_ll_dump("cpyReferenceTracing_enter() complete", stdout);
 #endif
@@ -3907,7 +3907,7 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
  */
 static PyObject *
 cpyReferenceTracing_exit(cpyReferenceTracing *self, PyObject *Py_UNUSED(args)) {
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(self);
     /* NOTE: No PYMEMTRACE_DASSERT(!PyErr_Occurred()); as an exception might have been set by the users code. */
 
     // Obtain lock and thread ID.
@@ -3949,17 +3949,17 @@ cpyReferenceTracing_exit(cpyReferenceTracing *self, PyObject *Py_UNUSED(args)) {
             return NULL;
         }
         /* Finish up the file. */
-#if REFERENCE_TRACING_TRACE_FILE_OPS
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
         fprintf(
             stdout,
-            "DEBUG: REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu EOF and closing log file at %p %s#%d\n",
+            "DEBUG: PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS Thread ID %lu EOF and closing log file at %p %s#%d\n",
             thread_id, (void *)self->data->log_file, __func__, __LINE__
         );
 #endif
         fputs(MARKER_LOG_FILE_END, data->log_file);
         fputc('\n', data->log_file);
         /* Close the file. */
-#if DEBUG && REFERENCE_TRACING_TRACE_FILE_OPS
+#if DEBUG && PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
         fprintf(
             stdout,
             "DEBUG: Reference Tracing closing log file @ %p \"%s\"\n",
@@ -3992,7 +3992,7 @@ cpyReferenceTracing_exit(cpyReferenceTracing *self, PyObject *Py_UNUSED(args)) {
         Py_RETURN_FALSE;
     }
     PyErr_Format(PyExc_RuntimeError, "ReferenceTracing.__exit__ has no cpyTraceFileWrapper");
-    TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
+    PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(self);
     PyMutex_Unlock(&mutex_lock);
     return NULL;
 }
@@ -4356,7 +4356,7 @@ static PyTypeObject cpyReferenceTracingType = {
         .tp_methods = cpyReferenceTracing_methods,
 };
 
-#endif // #if REFERENCE_TRACING_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 // MARK: cPyMemTrace methods.
 
@@ -4627,7 +4627,7 @@ trace_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args, PyObject *k
     return ret;
 }
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /**
  * @return The number of Simple Reference Tracers in the linked list as a Python integer.
@@ -4769,7 +4769,7 @@ reference_tracing_ll_dump_to_stdout(PyObject *Py_UNUSED(module), PyObject *args,
     return ret;
 }
 
-#endif // #if REFERENCE_TRACING_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /**
  * \c cPyMemTrace module functions.
@@ -4836,7 +4836,7 @@ static PyMethodDef cPyMemTraceMethods[] = {
                 METH_VARARGS | METH_KEYWORDS,
                 "Dump the tracing linked list to stdout.",
         },
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
         {
                 "reference_tracing_simple_wrapper_depth",
                 (PyCFunction) reference_tracing_simple_wrapper_depth,
@@ -4874,7 +4874,7 @@ static PyMethodDef cPyMemTraceMethods[] = {
                 METH_VARARGS | METH_KEYWORDS,
                 "Writes a dump of the reference tracing linked list to stdout.",
         },
-#endif // #if REFERENCE_TRACING_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
         {NULL, NULL, 0, NULL}        /* Sentinel */
 };
 
@@ -4940,7 +4940,7 @@ PyInit_cPyMemTrace(void) {
         return NULL;
     }
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
     /* Add the Reference Tracing Simple object. */
     if (PyType_Ready(&cpyReferenceTracingSimpleType) < 0) {
         Py_DECREF(m);
@@ -4963,14 +4963,14 @@ PyInit_cPyMemTrace(void) {
         Py_DECREF(m);
         return NULL;
     }
-#endif // #if REFERENCE_TRACING_AVAILABLE
+#endif // #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
     return m;
 }
 
 // MARK: Debug code.
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /** Debug example of a simple Reference Tracing object. */
 struct simpletracer_data {
@@ -5066,11 +5066,11 @@ test_reftracer(void) {
     return -1;
 }
 
-#endif // REFERENCE_TRACING_AVAILABLE
+#endif // PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 // MARK: cpyReferenceTracingSimple from C code
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /**
  * Ref Trace Count Allocations Magic Number -> 'RTCA'
@@ -5253,7 +5253,7 @@ int important_function_C(void) {
     return 0;
 }
 
-#endif // REFERENCE_TRACING_AVAILABLE
+#endif // PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /** Debug trace wrapper. */
 int debug_cPyMemtrace_trace_wrapper(void) {
@@ -5357,7 +5357,7 @@ int debug_cPyMemtrace_profile_wrapper(void) {
     return 0;
 }
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 /** Debug Reference Tracing wrapper. */
 int debug_cPyMemtrace_reference_tracing(void) {
     fprintf(stdout, "Start: %s\n", __func__);
@@ -5434,7 +5434,7 @@ int debug_cPyMemtrace_reference_tracing(void) {
     fprintf(stdout, "End: %s\n", __func__);
     return 0;
 }
-#endif // REFERENCE_TRACING_AVAILABLE
+#endif // PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 /**
  * Debug code.
@@ -5496,7 +5496,7 @@ debug_cPyMemtrace(int argc, char **argv) {
         return err;
     }
 
-#if REFERENCE_TRACING_AVAILABLE
+#if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
     err = debug_cPyMemtrace_reference_tracing();
     if (err) {
         return err;
@@ -5527,7 +5527,7 @@ debug_cPyMemtrace(int argc, char **argv) {
         }
     }
     /* End: Debug Reference Tracing wrapper. */
-#endif // REFERENCE_TRACING_AVAILABLE
+#endif // PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
 
 #if 0
     PyObject *bytes_obj = PyBytes_FromStringAndSize(NULL, 1024);
