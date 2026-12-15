@@ -1,4 +1,8 @@
 
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-cpymemtrace_perf:
 
 Technical Note on ``cPyMemTrace`` Performance
@@ -370,5 +374,5 @@ Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is smal
 Multithreaded Performance
 -------------------------
 
-See :ref:`tech_notes-cpymemtrace_thread_performance` for
+See :ref:`tech_notes-cpymemtrace_threaded_performance` for
 a description of the performance with multiple threads.

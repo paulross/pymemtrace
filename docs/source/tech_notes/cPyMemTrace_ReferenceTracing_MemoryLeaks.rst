@@ -1,4 +1,8 @@
 
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-cpymemtrace_reference_tracing_memory_leaks:
 
 Using Reference Tracing to Detect Memory Leaks

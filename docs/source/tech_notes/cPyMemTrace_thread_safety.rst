@@ -1,18 +1,19 @@
 
 .. raw:: latex
 
-    [Continued on the next page]
-
     \pagebreak
 
 .. _tech_notes-cpymemtrace_thread_safety:
 
+
+===============================================
 Technical Note on ``cPyMemTrace`` Thread Safety
 ===============================================
 
 :py:mod:`pymemtrace.cPyMemTrace` up to and including version 0.6
 was not thread safe.
 
+-------------------------------
 The Problem
 -------------------------------
 
@@ -46,7 +47,7 @@ This works fine for a single threaded process.
 However with multiple threads this fails.
 
 Introducing Threading
-^^^^^^^^^^^^^^^^^^^^^
+---------------------
 
 Supposing that we have this code:
 
@@ -110,7 +111,7 @@ and thread B and "A.log" contains events from thread A and
 trailing events from thread B.
 
 Compelling a Common Log File
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+----------------------------
 
 One solution might be that all treads write to a common, named, log file
 like this:
@@ -144,11 +145,12 @@ Both ``FILE *`` handles will have a write pointer less than or equal
 to the file length so there is no chance of writing beyond that.
 However each thread can overwrite the others output.
 
-The Proposed Solution
+---------------------------
+The Solution
 ---------------------------
 
 Macros
-^^^^^^^^^^^^^^^
+------
 
 Include threading:
 
@@ -177,7 +179,7 @@ Conditional compilation:
 
 
 Locks
-^^^^^
+-----
 
 Prior to Python 3.13 we had this, assuming that the obj had a ``lock``:
 
@@ -262,13 +264,13 @@ Or do we use the Critical Section API?:
 https://docs.python.org/3/c-api/synchronization.html#python-critical-section-api
 
 Thread ID
-^^^^^^^^^^
+---------
 
 - Use ``unsigned long thread_id = PyThread_get_thread_native_id();`` DONE.
 - Add the thread ID to the log file name. DONE.
 
 Linked List(s)
-^^^^^^^^^^^^^^^
+--------------
 
 - Every node on the linked list has the thread ID from which it was pushed.
   This has a widespread effect on node creation, getting an appropriate node
@@ -286,7 +288,7 @@ Linked List(s)
   Then release the lock.
 
 Callback Functions
-^^^^^^^^^^^^^^^^^^^^^
+------------------
 
 - The callback function must block before accessing the linked list head.
   Other threads might push or pop on the list.
@@ -303,24 +305,27 @@ Callback Functions
   The callback function then writes to that log file and releases the lock.
 
 Other
-^^^^^
+-----
 
 - Add lots of asserts to ensure data integrity.
 
 Tests
-^^^^^
+-----
 
 - Create tests for each of the tracing techniques with Python threading.
 
 Performance Tests
-^^^^^^^^^^^^^^^^^^^
+-----------------
 
 - Single threaded application compiled with and without thread support.
   For example the TotalDepth test.
 - Multi threaded artificial test with various number of threads.
 
+.. _tech_notes-cpymemtrace_threaded_log_files:
 
-
+---------------------------
+Multithreaded Log Files
+---------------------------
 
 Here is and example of multiple threads logging to multiple files.
 Each thread has four context managers effectively like this (in practice a recursive call is used):
@@ -351,6 +356,7 @@ Note:
 
 TODO: Heron...
 
+
 .. code-block:: text
 
     ----------------- cPyMemTrace.profile_ll_dump_to_stdout() -----------------
@@ -373,9 +379,6 @@ TODO: Heron...
     [15] 0xc8000 ->     0x0 Wrapper 0xa940610 Thread: 441 File 0x87431a0 "tmpvlogy6lg"
     wrapper_ll_dump(): Thread-B.0 DONE
     --------------- cPyMemTrace.profile_ll_dump_to_stdout() DONE --------------
-
-
-
 
 .. raw:: latex
 
@@ -413,7 +416,98 @@ TODO: Heron...
 
 TODO: Heron...
 
-.. _tech_notes-cpymemtrace_thread_performance:
+.. _tech_notes-cpymemtrace_threaded_performance:
+
+-------------------------
+Multithreaded Performance
+-------------------------
+
+
+The Cost of Mutex Locks
+-----------------------
+
+Every time a thread needs to write to a log file it needs to obtain a lock to protect the
+relevant linked list from being edited by another thread.
+Of course if your application is single threaded, or only one thread is writing Profile/Trace/Reference Tracing
+data, these locks are an unneeded cost.
+This looks at the performance difference between code with and without the locks for Profile/Trace/Reference Tracing
+with different tracing parameters.
+
+The table shows:
+
+* Profiling. This logs Python and C code.
+  This ignores Python line, opcode and exception events:
+
+  * ``d_rss_trigger=-1`` which logs events only when the change in RSS exceeds a page size, usually 4096 bytes.
+  * ``d_rss_trigger=0`` which logs every event.
+
+* Tracing.
+  This logs pure Python code. It ignores C call, and return events:
+
+  * ``d_rss_trigger=-1`` which logs events only when the change in RSS exceeds a page size, usually 4096 bytes.
+  * ``d_rss_trigger=0`` which logs every event.
+
+* Reference Tracing. This logs the allocation and de-allocation of Python objects:
+
+  * ``include_builtins=True`` which logs all objects including builtin objects such as ``int``, ``list`` and so on.
+  * ``include_builtins=False`` which ignores builtin objects.
+  * ``include_tp_names=["StringAndTime"]`` which only logs the creation and destruction of those types.
+    This includes a Garbage Collection sweep.
+  * ``include_tp_names=["StringAndTime"]`` no GC which does not include a Garbage Collection sweep.
+
+This table shows the test, the execution time with and without locks and the percentage difference
+when using locks:
+
+.. list-table:: **Cost of Mutex Locks**
+   :widths: 70 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - No Locks (s)
+     - With Locks (s)
+     - % Change
+   * - Baseline, no tracing
+     - 0.635
+     - 0.644
+     - +1.5 %
+   * - Profile, ``d_rss_trigger=-1``
+     - 16.3
+     - 16.6
+     - +1.5 %
+   * - Profile, ``d_rss_trigger=0``
+     - 71.6
+     - 73.4
+     - +2.6 %
+   * - Trace, ``d_rss_trigger=-1``
+     - 4.89
+     - 5.22
+     - +6.7 %
+   * - Trace, ``d_rss_trigger=0``
+     - 17.1
+     - 18.3
+     - +6.6 %
+   * - RefTrace, ``include_builtins=True``
+     - 62.1
+     - 68.2
+     - +9.8 %
+   * - RefTrace, ``include_builtins=False``
+     - 0.74
+     - 0.689
+     - -6.8 %
+   * - RefTrace, ``include_tp_names=["StringAndTime"]``
+     - 0.663
+     - 0.686
+     - +3.4 %
+   * - RefTrace, ``include_tp_names=["StringAndTime"]`` no GC
+     - 0.651
+     - 0.688
+     - +5.7 %
+
+Conclusion: The use of locks imposes a typical cost hovering around 5%.
+It would be possible to make the locks compilation specific fo using ``pymemtrace`` slightly
+faster for single threaded applications, but more dangerous if used multithreaded.
+The cost of locks seems acceptable.
+
 
 Reference Tracing Threaded Performance
 --------------------------------------

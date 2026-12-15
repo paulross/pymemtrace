@@ -1,4 +1,8 @@
 
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-cpymemtrace_log_file:
 
 ``cPyMemTrace`` Log File Format

@@ -27,7 +27,7 @@ TEST_OBJECT_MIN_SIZE = 1 << 16
 TEST_OBJECT_MAX_SIZE = 1 << 16
 
 # Set True to dump internal data structures.
-DUMP = True
+DUMP = False
 
 # Test specifications used by pytest and __main__.
 
@@ -203,7 +203,7 @@ def generic_tracing_push_pop_to_list(
 
     if profiler is not None:
         if DUMP:
-            if type(profiler) == 'cPyMemTrace.ReferenceTracing':
+            if type(profiler) == cPyMemTrace.ReferenceTracing:
                 print(f' reference_tracing_live_object_counts({thread_name}) '.center(75, '-'))
                 pprint.pprint(cPyMemTrace.reference_tracing_live_object_counts())
                 print(f' reference_tracing_live_object_counts({thread_name}) DONE '.center(75, '-'))
@@ -605,52 +605,57 @@ def test_reference_tracing_performance_multi_threaded(
 
 def main():
     print('START')
+    MULTI_THREADED_TESTS = False
 
     print('BASELINE')
     # Baseline performance, single threaded, no reference tracing.
     for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_no_tracing_baseline_performance_single_threaded(*args)
-    # Baseline performance, multithreaded, no tracing.
-    for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS:
-        test_no_tracing_baseline_performance_multi_threaded(*args)
+    if MULTI_THREADED_TESTS:
+        # Baseline performance, multithreaded, no tracing.
+        for args in TEST_NO_TRACING_BASELINE_PERFORMANCE_MULTI_THREADED_ARGS:
+            test_no_tracing_baseline_performance_multi_threaded(*args)
     print('BASELINE - DONE')
 
     print('PROFILING')
     # Single threaded performance with a profiler
     for args in TEST_PROFILING_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_profiling_performance_single_threaded(*args)
-    for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
-        test_profiling_performance_multi_threaded(*args)
-    for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
-        test_profiling_performance_multi_threaded(*args)
+    if MULTI_THREADED_TESTS:
+        for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
+            test_profiling_performance_multi_threaded(*args)
+        for args in TEST_PROFILING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
+            test_profiling_performance_multi_threaded(*args)
     print('PROFILING - DONE')
 
     print('TRACING')
     # Single threaded performance with a tracer
     for args in TEST_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_tracing_performance_single_threaded(*args)
-    for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
-        test_tracing_performance_multi_threaded(*args)
-    for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
-        test_tracing_performance_multi_threaded(*args)
+    if MULTI_THREADED_TESTS:
+        for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_DEFAULT:
+            test_tracing_performance_multi_threaded(*args)
+        for args in TEST_TRACING_PERFORMANCE_MULTI_THREADED_D_RSS_ZERO:
+            test_tracing_performance_multi_threaded(*args)
     print('TRACING - DONE')
 
     print('REFERENCE TRACING')
     # Single threaded performance with a reference tracer
     for args in TEST_REFERENCE_TRACING_PERFORMANCE_SINGLE_THREADED_ARGS:
         test_reference_tracing_performance_single_threaded(*args)
-    # Test multithreaded performance with a reference tracer with builtins.
-    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITH_BUILTINS:
-        test_reference_tracing_performance_multi_threaded(*args)
-    # Test multithreaded performance with a reference tracer without builtins.
-    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITHOUT_BUILTINS:
-        test_reference_tracing_performance_multi_threaded(*args)
-    # Select single type with a reference tracer default GC collect which does collect with argument 2.
-    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITH_GC:
-        test_reference_tracing_performance_multi_threaded(*args)
-    # Select single type with a reference tracer no GC collect
-    for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC:
-        test_reference_tracing_performance_multi_threaded(*args)
+    if MULTI_THREADED_TESTS:
+        # Test multithreaded performance with a reference tracer with builtins.
+        for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITH_BUILTINS:
+            test_reference_tracing_performance_multi_threaded(*args)
+        # Test multithreaded performance with a reference tracer without builtins.
+        for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_WITHOUT_BUILTINS:
+            test_reference_tracing_performance_multi_threaded(*args)
+        # Select single type with a reference tracer default GC collect which does collect with argument 2.
+        for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITH_GC:
+            test_reference_tracing_performance_multi_threaded(*args)
+        # Select single type with a reference tracer no GC collect
+        for args in TEST_REFERENCE_TRACING_PERFORMANCE_MULTI_THREADED_ARGS_SINGLE_TYPE_WITHOUT_GC:
+            test_reference_tracing_performance_multi_threaded(*args)
     print('REFERENCE TRACING - DONE')
 
     print('FINISH')

@@ -2,6 +2,64 @@
 
 Based on example output:
 
+Checking the cost of mutex locks
+--------------------------------
+
+Example output, MBP 13inch, running on battery:
+
+Branch: not_thread_safe:
+
+/Users/engun/venvs/pymemtrace_3.13_debug_A/bin/python3.13 /Users/engun/Documents/workspace/pymemtrace/tests/test_cpymemtrace_perf.py
+START
+BASELINE
+Baseline, no tracing: Time:   0.634546 (s) count 64 min_size 65536 max_size 65536
+BASELINE - DONE
+PROFILING
+Profile (single thread): Time:  16.341617 (s) d_rss_trigger -1 count 64 min_size 65536 max_size 65536 File size 529,356 lines 2,896
+Profile (single thread): Time:  71.550425 (s) d_rss_trigger 0 count 64 min_size 65536 max_size 65536 File size 3,255,288,466 lines 16,779,904
+PROFILING - DONE
+TRACING
+Trace (single thread): Time:   4.892242 (s) d_rss_trigger -1 count 64 min_size 65536 max_size 65536 File size 641,096 lines 3,472
+Trace (single thread): Time:  17.137513 (s) d_rss_trigger 0 count 64 min_size 65536 max_size 65536 File size 814,265,808 lines 4,197,313
+TRACING - DONE
+REFERENCE TRACING
+RefTrace: Time:  62.131349 (s) include_builtins 1 exclude_tp_names None include_tp_names None gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 2,064,368,083 lines 8,391,832
+RefTrace: Time:   0.740032 (s) include_builtins 0 exclude_tp_names None include_tp_names None gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 105,085 lines 519
+RefTrace: Time:   0.662996 (s) include_builtins 0 exclude_tp_names None include_tp_names ['StringAndTime'] gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 41,617 lines 261
+RefTrace: Time:   0.650946 (s) include_builtins 0 exclude_tp_names None include_tp_names ['StringAndTime'] gc_collect_on_exit -1 count 64 min_size 65536 max_size 65536 File size 41,617 lines 261
+REFERENCE TRACING - DONE
+FINISH
+
+Process finished with exit code 0
+
+Branch thread_safe:
+
+/Users/engun/venvs/pymemtrace_3.13_debug_A/bin/python3.13 /Users/engun/Documents/workspace/pymemtrace/tests/test_cpymemtrace_perf.py
+START
+BASELINE
+Baseline, no tracing: Time:   0.644171 (s) count 64 min_size 65536 max_size 65536
+BASELINE - DONE
+PROFILING
+Profile (single thread): Time:  16.582930 (s) d_rss_trigger -1 count 64 min_size 65536 max_size 65536 File size 531,684 lines 2,908
+Profile (single thread): Time:  73.399869 (s) d_rss_trigger 0 count 64 min_size 65536 max_size 65536 File size 3,255,286,914 lines 16,779,896
+PROFILING - DONE
+TRACING
+Trace (single thread): Time:   5.217844 (s) d_rss_trigger -1 count 64 min_size 65536 max_size 65536 File size 653,746 lines 3,538
+Trace (single thread): Time:  18.260049 (s) d_rss_trigger 0 count 64 min_size 65536 max_size 65536 File size 814,266,778 lines 4,197,318
+TRACING - DONE
+REFERENCE TRACING
+RefTrace: Time:  68.189573 (s) include_builtins 1 exclude_tp_names None include_tp_names None gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 2,064,368,083 lines 8,391,832
+RefTrace: Time:   0.689429 (s) include_builtins 0 exclude_tp_names None include_tp_names None gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 105,085 lines 519
+RefTrace: Time:   0.685707 (s) include_builtins 0 exclude_tp_names None include_tp_names ['StringAndTime'] gc_collect_on_exit None count 64 min_size 65536 max_size 65536 File size 41,617 lines 261
+RefTrace: Time:   0.687878 (s) include_builtins 0 exclude_tp_names None include_tp_names ['StringAndTime'] gc_collect_on_exit -1 count 64 min_size 65536 max_size 65536 File size 41,617 lines 261
+REFERENCE TRACING - DONE
+FINISH
+
+Process finished with exit code 0
+
+Threading Performance
+---------------------
+
 /Users/engun/venvs/pymemtrace_3.13_debug_A/bin/python3.13 /Users/engun/Documents/workspace/pymemtrace/tests/test_cpymemtrace_perf.py
 START
 BASELINE
@@ -135,6 +193,85 @@ def list_table_as_lines(
     return ret
 
 
+PERFORMANCE_OF_MUTEX_LOCKS = {
+    'not_thread_safe': {
+        'Baseline, no tracing': 0.634546,
+        'Profile': {
+            '``d_rss_trigger=-1``': 16.341617,
+            '``d_rss_trigger=0``': 71.550425,
+        },
+        'Trace': {
+            '``d_rss_trigger=-1``': 4.892242,
+            '``d_rss_trigger=0``': 17.137513,
+        },
+        'RefTrace': {
+            '``include_builtins=True``': 62.131349,
+            '``include_builtins=False``': 0.740032,
+            '``include_builtins=False, include_tp_names=["StringAndTime"]``': 0.662996,
+            '``include_builtins=False, include_tp_names=["StringAndTime"]`` no GC': 0.650946,
+        }
+    },
+
+    'thread_safe': {
+        'Baseline, no tracing': 0.644171,
+        'Profile': {
+            '``d_rss_trigger=-1``': 16.582930,
+            '``d_rss_trigger=0``': 73.399869,
+        },
+        'Trace': {
+            '``d_rss_trigger=-1``': 5.217844,
+            '``d_rss_trigger=0``': 18.260049,
+        },
+        'RefTrace': {
+            '``include_builtins=True``': 68.189573,
+            '``include_builtins=False``': 0.689429,
+            '``include_builtins=False, include_tp_names=["StringAndTime"]``': 0.685707,
+            '``include_builtins=False, include_tp_names=["StringAndTime"]`` no GC': 0.687878,
+        }
+    }
+}
+
+
+def get_dict_value(d, t):
+    while len(t) > 1:
+        d = d[t[0]]
+        t = t[1:]
+    # print(f'TRACE: {d.keys()}')
+    return d[t[-1]]
+
+
+def performance_of_mutex_locks_table() -> typing.List[str]:
+    table = [
+        ['Test', 'No Locks (s)', 'With Locks (s)', '% Change',]
+    ]
+    for key_tuple in (
+            ('Baseline, no tracing',),
+            ('Profile', '``d_rss_trigger=-1``'),
+            ('Profile', '``d_rss_trigger=0``'),
+            ('Trace', '``d_rss_trigger=-1``'),
+            ('Trace', '``d_rss_trigger=0``'),
+            ('RefTrace', '``include_builtins=True``'),
+            ('RefTrace', '``include_builtins=False``'),
+            ('RefTrace', '``include_builtins=False, include_tp_names=["StringAndTime"]``'),
+            ('RefTrace', '``include_builtins=False, include_tp_names=["StringAndTime"]`` no GC'),
+    ):
+        value_not_thread_safe = get_dict_value(PERFORMANCE_OF_MUTEX_LOCKS['not_thread_safe'], key_tuple)
+        value_thread_safe = get_dict_value(PERFORMANCE_OF_MUTEX_LOCKS['thread_safe'], key_tuple)
+        row = [
+            ', '.join(key_tuple),
+            f'{value_not_thread_safe:.3g}',
+            f'{value_thread_safe:.3g}',
+            f'{100 * (value_thread_safe - value_not_thread_safe) / value_not_thread_safe:+.2g} %',
+            # '',
+        ]
+        table.append(row)
+    return list_table_as_lines(
+        'Cost of Mutex Locks',
+        '60' + (' 15' * 3) + ' 30',
+        table,
+        )
+
+
 def baseline_data_no_threads() -> float:
     """Returns based on:
 
@@ -174,11 +311,11 @@ BASELINE - DONE
 def baseline_threaded_table() -> typing.List[str]:
     baseline_no_threading = baseline_data_no_threads()
     baseline_with_threading = baseline_data_by_threads()
-    row = ['Ratio, no threading',]
+    row = ['Ratio, no threading', ]
     for num_threads in sorted(baseline_with_threading.keys()):
         row.append(f'{baseline_with_threading[num_threads] / baseline_no_threading:.3g}x')
     table = [
-        ['Threads ->',] + [str(k) for k in sorted(baseline_with_threading.keys())],
+        ['Threads ->', ] + [str(k) for k in sorted(baseline_with_threading.keys())],
         row,
     ]
     return list_table_as_lines(
@@ -267,7 +404,7 @@ def profiling_baseline_table() -> typing.List[str]:
         'Profiling Cost',
         '60' + ' 30',
         table,
-        )
+    )
 
 
 def profiling_table() -> typing.List[str]:
@@ -371,7 +508,7 @@ def tracing_baseline_table() -> typing.List[str]:
         'Tracing Cost',
         '60' + ' 30',
         table,
-        )
+    )
 
 
 def tracing_table() -> typing.List[str]:
@@ -549,61 +686,63 @@ def reference_tracing_table() -> typing.List[str]:
 
 def print_page():
     print()
-    print("""Each tracing technique imposes a cost.
-Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
-""")
-    print("""Firstly using ``cPyMemTrace.Profile`` which reports total memory
-usage for every function call/return for both C and Python sections.
-This is more suitable for logging C code, for example Python’s C extensions.
-This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
-The value -1 means that an event is only logged when the RSS changes by one page,
-usually 4096 bytes.
-A value 0 means every event is logged.
-""")
-    print('\n'.join(profiling_baseline_table()))
-    print()
-    print("""This is very invasive as every C function call and return is reported.
-See :ref:`tech_notes-cpymemtrace_perf_profiling_performance` for a
-comparison with a "real world" application.
-""")
-    print()
-    print("""Here are the results using ``cPyMemTrace.Trace``
-that reports total memory usage
-for every function call/return/line for Python sections.
-This is more suitable for logging pure Python code.
-This takes the same parameters as ``cPyMemTrace.Profile``.
-""")
-    print('\n'.join(tracing_baseline_table()))
-    print()
-    print("""This is less invasive than using ``cPyMemTrace.Profile``.
-See :ref:`tech_notes-cpymemtrace_perf_tracing_performance` for a
-comparison with a "real world" application.
-""")
-    print()
-    print("""Reference Tracing logs every allocation of an Python object.
- 
-""")
-    print('\n'.join(reference_tracing_baseline_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(baseline_threaded_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(profiling_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(tracing_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(reference_tracing_table()))
+    print('\n'.join(performance_of_mutex_locks_table()))
+#     print()
+#     print("""Each tracing technique imposes a cost.
+# Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
+# """)
+#     print("""Firstly using ``cPyMemTrace.Profile`` which reports total memory
+# usage for every function call/return for both C and Python sections.
+# This is more suitable for logging C code, for example Python’s C extensions.
+# This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
+# The value -1 means that an event is only logged when the RSS changes by one page,
+# usually 4096 bytes.
+# A value 0 means every event is logged.
+# """)
+#     print('\n'.join(profiling_baseline_table()))
+#     print()
+#     print("""This is very invasive as every C function call and return is reported.
+# See :ref:`tech_notes-cpymemtrace_perf_profiling_performance` for a
+# comparison with a "real world" application.
+# """)
+#     print()
+#     print("""Here are the results using ``cPyMemTrace.Trace``
+# that reports total memory usage
+# for every function call/return/line for Python sections.
+# This is more suitable for logging pure Python code.
+# This takes the same parameters as ``cPyMemTrace.Profile``.
+# """)
+#     print('\n'.join(tracing_baseline_table()))
+#     print()
+#     print("""This is less invasive than using ``cPyMemTrace.Profile``.
+# See :ref:`tech_notes-cpymemtrace_perf_tracing_performance` for a
+# comparison with a "real world" application.
+# """)
+#     print()
+#     print("""Reference Tracing logs every allocation of an Python object.
+#
+# """)
+#     print('\n'.join(reference_tracing_baseline_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(baseline_threaded_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(profiling_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(tracing_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(reference_tracing_table()))
 
 
 def main() -> int:

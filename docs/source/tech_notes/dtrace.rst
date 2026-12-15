@@ -1,4 +1,8 @@
 
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-dtrace:
 
 Technical Note on DTrace

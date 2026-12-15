@@ -1,3 +1,8 @@
+
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-rss_cost:
 
 Cost of Calculating RSS

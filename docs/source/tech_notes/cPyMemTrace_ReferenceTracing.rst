@@ -1,4 +1,8 @@
 
+.. raw:: latex
+
+    \pagebreak
+
 .. _tech_notes-cpymemtrace_reference_tracing_specific:
 
 Technical Note on ``cPyMemTrace`` Reference Tracing
