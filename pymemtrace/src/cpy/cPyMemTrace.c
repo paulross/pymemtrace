@@ -102,10 +102,10 @@
 #define PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
 //#undef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
 
-/// Whether to write thread ID to the Profile/Trace log.
+/// Whether to write process ID and the thread ID to the Profile/Trace log.
 /// TODO: Remove this?
-#define PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
-//#undef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#define PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+//#undef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 
 #if __STDC_VERSION__ < 199901L
 # if __GNUC__ >= 2
@@ -380,11 +380,12 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
     long d_rss = rss - trace_wrapper->last_reported_rss;
 #ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
     double clock_time = (double) clock() / CLOCKS_PER_SEC;
-#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
     snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
-             "%-12zu +%-6ld %-12.6f %10ld %-8s %-80s %4d %-32s %12zu %12ld",
+             "%-12zu +%-6ld %-12.6f %8d %10ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
              clock_time,
+             getpid(),
              get_current_thread_id(),
              WHAT_STRINGS[what],
              py_frame_get_python_file_name(frame),
@@ -402,10 +403,11 @@ trace_wrapper_write_frame_data_to_event_text(cpyTraceFileWrapper *trace_wrapper,
              rss, d_rss);
 #endif
 #else
-#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
     snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
-             "%-12zu +%-6ld %10ld %-8s %-80s %4d %-32s %12zu %12ld",
+             "%-12zu +%-6ld %8d  %10ld %-8s %-80s %4d %-32s %12zu %12ld",
              trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             getpid(),
              get_current_thread_id(),
              WHAT_STRINGS[what], py_frame_get_python_file_name(frame), py_frame_get_line_number(frame),
              py_frame_get_python_function_name(frame, what, arg), rss, d_rss);
@@ -1067,17 +1069,17 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
             }
             fprintf(trace_wrapper->file, "%s\n", MARKER_LOG_FILE_START);
 #ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
-#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
-            fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %10s %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %8s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "Clock", "PID", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #else
-            fprintf(trace_wrapper->file, "%-12s %-6s  %-12s %10s %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "Clock", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "%-12s %-6s  %-12s %8s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "Clock", "PID", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif
-#else // ! PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#else // ! PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
             fprintf(trace_wrapper->file, "HDR: %-12s %-6s  %-12s %-8s %-80s %4s %-32s %12s %12s\n",
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
@@ -1087,20 +1089,20 @@ new_trace_file_wrapper(int d_rss_trigger, const char *message, const char *speci
                     "Event", "dEvent", "Clock", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif
-#endif // PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#endif // PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #else // ! PYMEMTRACE_WRITE_OUTPUT_CLOCK
-#ifdef PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #else
 #ifdef PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
-            fprintf(trace_wrapper->file, "HDR: %-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "HDR: %-12s %-6s %8s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "PID", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #else
-            fprintf(trace_wrapper->file, "%-12s %-6s %10s %-8s %-80s %4s %-32s %12s %12s\n",
-                    "Event", "dEvent", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
+            fprintf(trace_wrapper->file, "%-12s %-6s %8s %10s %-8s %-80s %4s %-32s %12s %12s\n",
+                    "Event", "dEvent", "PID", "ThreadID", "What", "File", "Line", "Function", "RSS", "dRSS"
             );
 #endif // PYMEMTRACE_WRITE_OUTPUT_PREV_NEXT
-#endif // PYMEMTRACE_WRITE_OUTPUT_THREAD_ID
+#endif // PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #endif // PYMEMTRACE_WRITE_OUTPUT_CLOCK
             fputs("FRST: ", trace_wrapper->file);
             trace_wrapper_write_frame_data_to_event_text(trace_wrapper, PyEval_GetFrame(), PyTrace_LINE, Py_None);
@@ -1734,9 +1736,9 @@ static PyTypeObject cpyTraceObjectType = {
 #endif // PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_OPS
 
 /** Allow setup.py to predefine this macro. */
-#ifndef PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-#define PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID 1
-#endif // PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#ifndef PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
+#define PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID 1
+#endif // PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
 
 /**
  * Returns the function name in a static C buffer.
@@ -2763,11 +2765,12 @@ cpyReferenceTracing_write_c_prefix_and_message_to_log(struct reference_tracing_d
     int ret = 0;
     if (prefix) {
         double clock_time = (double) clock() / CLOCKS_PER_SEC;
-#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
         ret = snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
-                       "%s: %12.6f %10ld # %s",
+                       "%s: %12.6f %8d %10ld # %s",
                        prefix,
                        clock_time,
+                       getpid(),
                        get_current_thread_id(),
                        message
         );
@@ -3352,13 +3355,14 @@ reference_trace_allocations_callback(PyObject *obj, PyRefTracerEvent event, void
             );
 
     // Should match:
-    //     fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-    //            "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
+    //     fprintf(self->data->log_file, "HDR: %12s %8s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
+    //            "Clock", "PID", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     //    );
-#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
     snprintf(reference_tracing_event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
-             " %12.6f %10ld %16p %16ld %16ld %-32s %-80s %4d %-40s %16zd %16ld",
+             " %12.6f %8d %10ld %16p %16ld %16ld %-32s %-80s %4d %-40s %16zd %16ld",
              clock_time,
+             getpid(),
              get_current_thread_id(),
              (void *) obj,
 //             Py_REFCNT(obj),
@@ -3854,9 +3858,9 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
     fputs(MARKER_LOG_FILE_START, self->data->log_file);
     fputc('\n', self->data->log_file);
 #if PYMEMTRACE_REFERENCE_TRACING_GET_SIZEOF
-#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-    fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-        "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
+    fprintf(self->data->log_file, "HDR: %12s %8s  %10s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
+        "Clock", "PID", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Sizeof", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
 #else
     fprintf(self->data->log_file, "HDR: %12s %16s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
@@ -3864,9 +3868,9 @@ cpyReferenceTracing_enter(cpyReferenceTracing *self) {
     );
 #endif
 #else
-#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_THREAD_ID
-    fprintf(self->data->log_file, "HDR: %12s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
-            "Clock", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
+    fprintf(self->data->log_file, "HDR: %12s %8s %10s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
+            "Clock", "PID", "ThreadID", "Address", "TotalCnt", "LiveCnt", "Type", "File", "Line", "Function", "RSS", "dRSS"
     );
 #else
     fprintf(self->data->log_file, "HDR: %12s %16s %16s %16s %-32s %-80s %4s %-40s %16s %16s\n",
