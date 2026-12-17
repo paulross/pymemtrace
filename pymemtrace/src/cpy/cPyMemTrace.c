@@ -433,15 +433,39 @@ trace_wrapper_write_event_time_to_event_text(cpyTraceFileWrapper *trace_wrapper)
     PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_BEG(trace_wrapper);
 #ifdef PYMEMTRACE_WRITE_OUTPUT_CLOCK
     double clock_time = (double) clock() / CLOCKS_PER_SEC;
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
+             "%-12zu +%-6ld %-12.6f %8d %10ld",
+             trace_wrapper->event_number,
+             trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             clock_time,
+             getpid(),
+             get_current_thread_id()
+             );
+#else
     snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld %-12.6f",
-             trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
-             clock_time);
+             trace_wrapper->event_number,
+             trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             clock_time,
+             );
+#endif // PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+#else
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+    snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
+             "%-12zu +%-6ld %8d %10ld",
+             trace_wrapper->event_number,
+             trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             getpid(),
+             get_current_thread_id()
+             );
 #else
     snprintf(trace_wrapper->event_text, PYMEMTRACE_EVENT_TEXT_MAX_LENGTH,
              "%-12zu +%-6ld",
-             trace_wrapper->event_number, trace_wrapper->event_number - trace_wrapper->previous_event_number,
+             trace_wrapper->event_number,
+             trace_wrapper->event_number - trace_wrapper->previous_event_number
              );
+#endif // PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
 #endif // PYMEMTRACE_WRITE_OUTPUT_CLOCK
     PYMEMTRACE_TRACE_TRACE_FILE_WRAPPER_REFCNT_SELF_END(trace_wrapper);
 }
@@ -4944,6 +4968,20 @@ PyInit_cPyMemTrace(void) {
         return NULL;
     }
 
+    if (PyModule_AddObjectRef(
+            m,
+            "profile_trace_log_has_pid_and_traceid",
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+            Py_True
+#else
+            Py_False
+#endif
+    )) {
+        Py_DECREF(&cpyReferenceTracingType);
+        Py_DECREF(m);
+        return NULL;
+    }
+
 #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
     /* Add the Reference Tracing Simple object. */
     if (PyType_Ready(&cpyReferenceTracingSimpleType) < 0) {
@@ -4963,6 +5001,20 @@ PyInit_cPyMemTrace(void) {
     }
     Py_INCREF(&cpyReferenceTracingType);
     if (PyModule_AddObject(m, "ReferenceTracing", (PyObject *) &cpyReferenceTracingType) < 0) {
+        Py_DECREF(&cpyReferenceTracingType);
+        Py_DECREF(m);
+        return NULL;
+    }
+
+    if (PyModule_AddObjectRef(
+            m,
+            "reference_tracing_log_has_pid_and_traceid",
+#if PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID
+            Py_True
+#else
+            Py_False
+#endif
+    )) {
         Py_DECREF(&cpyReferenceTracingType);
         Py_DECREF(m);
         return NULL;

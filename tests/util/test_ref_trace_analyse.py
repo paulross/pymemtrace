@@ -12,8 +12,8 @@ from pymemtrace.util import ref_trace_analyse
     'string_in, expected',
     (
             (
-                    'MSG:    16.723673 123456 # list_of_str_and_time.pop() Length 2869519',
-                    ('16.723673', '123456', 'list_of_str_and_time.pop() Length 2869519')
+                    'MSG:    16.723673 789 123456 # list_of_str_and_time.pop() Length 2869519',
+                    ('16.723673', '789', '123456', 'list_of_str_and_time.pop() Length 2869519')
             ),
     ),
 )

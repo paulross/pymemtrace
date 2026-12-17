@@ -115,6 +115,8 @@ class ObjectData:
     """Contents of a single line of the log file with the columns in their appropriate types."""
     line_num: int
     clock: float
+    pid: int
+    thread_id: int
     address: int
     live_cnt: int
     type: str
@@ -166,7 +168,7 @@ class LogFileResult:
                 val = float(col)
             elif hdr == 'Address':
                 val = int(col, 16)
-            elif hdr in ('LiveCnt', 'Line', 'RSS', 'dRSS'):
+            elif hdr in ('PID', 'ThreadID', 'LiveCnt', 'Line', 'RSS', 'dRSS'):
                 val = int(col)
             else:
                 val = col
@@ -184,6 +186,8 @@ class LogFileResult:
         ret = ObjectData(
             line_num,
             line_dict['Clock'],
+            line_dict['PID'],
+            line_dict['ThreadID'],
             line_dict['Address'],
             line_dict['LiveCnt'],
             line_dict['Type'],
@@ -252,7 +256,7 @@ class LogFileResult:
         """Add a line starting "MSG:".
         Example:
 
-            MSG:    16.723673 # list_of_str_and_time.pop() Length 2869519
+            MSG:    16.723673 123 456 # list_of_str_and_time.pop() Length 2869519
         """
         m = RE_COMPILE_LOG_FILE_MSG.match(line)
         if m is None:
@@ -349,10 +353,9 @@ RE_COMPILE_LOG_FILE_PUSH = re.compile(r'MSG: .+ # Detaching this Reference Traci
 # Matches:
 # MSG:     3.298763 # Re-attaching this Reference Tracing file wrapper.
 RE_COMPILE_LOG_FILE_POP = re.compile(r'MSG: .+ Re-attaching this Reference Tracing file wrapper.')
-# Matches 'MSG:    15.129402    5043187 # list_of_str_and_time.pop() Length 378305'
-# Three groups: clock, thread and message text.
-# TODO: Remove thread ID when cPyMemTrace does.
-RE_COMPILE_LOG_FILE_MSG = re.compile(r'MSG:\s+([0-9.]+)\s+(\d+) # (.+)')
+# Matches 'MSG:    15.129402   1234  5043187 # list_of_str_and_time.pop() Length 378305'
+# Groups: clock, PID, threadID and message text.
+RE_COMPILE_LOG_FILE_MSG = re.compile(r'MSG:\s+([0-9.]+)\s+(\d+)\s+(\d+) # (.+)')
 
 
 def process_file_to_log_result(file: typing.TextIO, file_size: int, recurse_log_files: bool, result: LogFileResult):

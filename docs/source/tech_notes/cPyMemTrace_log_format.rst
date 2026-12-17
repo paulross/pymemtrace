@@ -37,7 +37,7 @@ The components are seperated by '_':
      - Unsigned integer
      - This is used to discriminate between log files that are created at the same second as
        ``struct tm`` does not have fractions of a second.
-       Starting from 0 for each PID.
+       Starting from 0 for each Python process.
        Not Zero padded.
    * - Process ID
      - Unsigned integer
@@ -101,7 +101,8 @@ The log file from the Profile or Trace object has the following format.
        See table below for a description of the columns.
    * - ``MSG:``
      - A arbitrary message.
-     - This contains the ``Event``, ``dEvent`` and ``Clock`` columns (see table below) followed by the text message.
+     - This contains the ``Event``, ``dEvent``, ``Clock``, ``PID`` and ``ThreadID`` columns (see table below)
+       followed by the text message.
        The text message will be preceded with a "# " and any newlines in the message **will** be preserved.
    * - ``LAST:``
      - The last logged event.
@@ -110,7 +111,9 @@ The log file from the Profile or Trace object has the following format.
      - None
      - The last line in the log file.
 
-The lines that contain space seperated columns are described here:
+The lines that contain space seperated columns are described here.
+Fields in *italics* are compile time options, see the note below
+the table:
 
 .. list-table:: **cPyMemTrace Profile/Trace Logfile Line Format**
    :widths: 20 40 50
@@ -131,6 +134,12 @@ The lines that contain space seperated columns are described here:
    * - Clock
      - Process time in seconds.
      - Floating point.
+   * - *PID*
+     - The Python process ID.
+     - Integer. See note below.
+   * - *ThreadID*
+     - The Python thread ID.
+     - Integer. See note below.
    * - What
      - Event type.
      - See the table below and ``WHAT_STRINGS`` in ``pymemtrace/src/cpy/cPyMemTrace.c``
@@ -149,6 +158,14 @@ The lines that contain space seperated columns are described here:
    * - dRSS
      - Delta RSS.
      - Compared to the previous event.
+
+.. note::
+
+    ``cPyMemTrace`` has a compile time macro ``PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID``
+    which, if defined, includes the process and thread IDs.
+    ``cPyMemTrace`` has an attribute ``profile_trace_log_has_pid_and_traceid``
+    that is ``True`` if the process and thread IDs are included in the log file lines,
+    ``False`` otherwise.
 
 The event types that are reported in the log file are:
 
@@ -196,24 +213,24 @@ Here is an example log file (with event skipping), lightly edited:
 .. code-block:: text
 
     SOF
-    HEDR: Event  dEvent  Clock        What     File                Line Function        RSS       dRSS
-    FRST: 0      +0      3.090020     LINE     test_cpymemtrace.py  265 test_trace      41463808  41463808
-    NEXT: 1      +1      3.090202     LINE     test_cpymemtrace.py  266 test_trace      41472000  4096
-    MSG:  2      +1      3.090208     # Level 0 __enter__
-    PREV: 2      +1      3.090208
-    NEXT: 9      +8      3.090725     LINE     test_cpymemtrace.py  185 populate_list   42524672  1052672
-    PREV: 9      +8      3.090725     LINE     test_cpymemtrace.py  185 populate_list   42524672  1052672
-    NEXT: 11     +2      3.091224     LINE     test_cpymemtrace.py  185 populate_list   43577344  1052672
+    HEDR: Event  dEvent  Clock        PID   ThreadID    What     File                Line Function        RSS       dRSS
+    FRST: 0      +0      3.090020   36375    2153842    LINE     test_cpymemtrace.py  265 test_trace      41463808  41463808
+    NEXT: 1      +1      3.090202   36375    2153842    LINE     test_cpymemtrace.py  266 test_trace      41472000  4096
+    MSG:  2      +1      3.090208   36375    2153842    # Level 0 __enter__
+    PREV: 2      +1      3.090208   36375    2153842
+    NEXT: 9      +8      3.090725   36375    2153842    LINE     test_cpymemtrace.py  185 populate_list   42524672  1052672
+    PREV: 9      +8      3.090725   36375    2153842    LINE     test_cpymemtrace.py  185 populate_list   42524672  1052672
+    NEXT: 11     +2      3.091224   36375    2153842    LINE     test_cpymemtrace.py  185 populate_list   43577344  1052672
     8<---- Snip ---->8
-    MSG:  97     +82     3.092802     # Level 0 after populate_list()
-    MSG:  255    +240    3.093373     # Level 0 just prior to level 1 __enter__
-    MSG:  256    +241    3.093467     # Level 0 events should be suspended
+    MSG:  97     +82     3.092802   36375    2153842    # Level 0 after populate_list()
+    MSG:  255    +240    3.093373   36375    2153842    # Level 0 just prior to level 1 __enter__
+    MSG:  256    +241    3.093467   36375    2153842    # Level 0 events should be suspended
     8<---- Snip ---->8
     PREV: 256    +241    3.094199
-    NEXT: 401    +386    3.094896     LINE     test_cpymemtrace.py  300 test_trace      45686784  4096
-    MSG:  579    +178    3.095950     # Level 0 after level 1 exit
-    MSG:  674    +273    3.097299     # Level 0 after level 1 exit and populate_list()
-    LAST: 675    +274    3.097455     LINE     test_cpymemtrace.py  265 test_trace      45686784  0
+    NEXT: 401    +386    3.094896   36375    2153842    LINE     test_cpymemtrace.py  300 test_trace      45686784  4096
+    MSG:  579    +178    3.095950   36375    2153842    # Level 0 after level 1 exit
+    MSG:  674    +273    3.097299   36375    2153842    # Level 0 after level 1 exit and populate_list()
+    LAST: 675    +274    3.097455   36375    2153842    LINE     test_cpymemtrace.py  265 test_trace      45686784  0
     EOF
 
 .. raw:: latex
@@ -241,27 +258,27 @@ For example with this code:
         assert cPyMemTrace.profile_wrapper_depth() == 1
     assert cPyMemTrace.profile_wrapper_depth() == 0
 
-Three separate files will be generated:
+Assuming the PID is 95352 and the thread ID is 123 three separate files will be generated:
 
-- ``20260325_121938_21_95352_P_0_PY3.13.2.log`` the outer file.
-- ``20260325_121938_22_95352_P_1_PY3.13.2.log`` the middle file.
-- ``20260325_121938_23_95352_P_2_PY3.13.2.log`` the inner file.
+- ``20260325_121938_21_95352_123_P_0_PY3.13.2.log`` the outer file.
+- ``20260325_121938_22_95352_123_P_1_PY3.13.2.log`` the middle file.
+- ``20260325_121938_23_95352_123_P_2_PY3.13.2.log`` the inner file.
 
-The outer file, ``20260325_121938_21_95352_P_0_PY3.13.2.log``, will have this content when the context switch
+The outer file, ``20260325_121938_21_95352_123_P_0_PY3.13.2.log``, will have this content when the context switch
 takes place and back:
 
 .. code-block:: text
 
-    MSG:  3  +1  9.869994  # Detaching this profile file wrapper. New file: pymemtrace/20260325_121938_22_95352_P_1_PY3.13.2.log
-    MSG:  3  +1  9.870580  # Re-attaching this profile file wrapper.
+    MSG:  3  +1  9.869994  95352  123 # Detaching this profile file wrapper. New file: pymemtrace/20260325_121938_22_95352_P_1_PY3.13.2.log
+    MSG:  3  +1  9.870580  95352  123 # Re-attaching this profile file wrapper.
 
-The middle file, ``20260325_121938_22_95352_P_1_PY3.13.2.log``, will have this content when the context switch
+The middle file, ``20260325_121938_22_95352_123_P_1_PY3.13.2.log``, will have this content when the context switch
 takes place and back:
 
 .. code-block:: text
 
-    MSG:  3  +1  9.870162  # Detaching this profile file wrapper. New file: pymemtrace/20260325_121938_23_95352_P_2_PY3.13.2.log
-    MSG:  3  +1  9.870437  # Re-attaching this profile file wrapper.
+    MSG:  3  +1  9.870162  95352  123 # Detaching this profile file wrapper. New file: pymemtrace/20260325_121938_23_95352_P_2_PY3.13.2.log
+    MSG:  3  +1  9.870437  95352  123 # Re-attaching this profile file wrapper.
 
 The inner file has no context switches.
 
@@ -310,6 +327,8 @@ The log file from the Reference Tracing object (Python 3.13+) has the following 
      - The last line in the log file.
 
 The lines that contain space seperated columns are described here:
+Fields in *italics* are compile time options, see the note below
+the table:
 
 .. list-table:: **cPyMemTrace Profile/Trace Logfile Line Format**
    :widths: 20 40 50
@@ -324,6 +343,12 @@ The lines that contain space seperated columns are described here:
    * - Clock
      - Process time in seconds.
      - Floating point.
+   * - *PID*
+     - The Python process ID.
+     - Integer. See note below.
+   * - *ThreadID*
+     - The Python thread ID.
+     - Integer. See note below.
    * - Address
      - Object location.
      - Hexadecimal.
@@ -349,6 +374,14 @@ The lines that contain space seperated columns are described here:
    * - dRSS
      - Delta RSS.
      - Compared to the previous line.
+
+.. note::
+
+    ``cPyMemTrace`` has a compile time macro ``PYMEMTRACE_REFERENCE_TRACING_TRACE_FILE_INCLUDE_PID_THREAD_ID``
+    which, if defined, includes the process and thread IDs.
+    ``cPyMemTrace`` has an attribute ``reference_tracing_log_has_pid_and_traceid``
+    that is ``True`` if the process and thread IDs are included in the log file lines,
+    ``False`` otherwise.
 
 The event types that are reported in the log file are:
 
@@ -382,29 +415,29 @@ Here is an example log file lightly edited:
 .. code-block:: text
 
     SOF
-    HDR:        Clock          Address LiveCnt Type                File                                           Line Function                        RSS      dRSS
-    NEW:     1.834382   0x60000281a1d0       1 range_iterator      pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   23 example_reference_tracing  17911808  17911808
-    NEW:     1.834498   0x7ff3db813920       1 StringAndTime       pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   25 example_reference_tracing  17920000      8192
-    NEW:     1.834551   0x6000028015d0       1 datetime.datetime   pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   11 __init__                   17936384     16384
-    NEW:     1.834585   0x600001d23310       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17940480      4096
-    DEL:     1.834927   0x600001d23310       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17940480         0
-    NEW:     1.835052   0x7ff3db813a80       2 StringAndTime       pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   25 example_reference_tracing  17944576      4096
-    NEW:     1.835088   0x600002801850       2 datetime.datetime   pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   11 __init__                   17944576         0
-    NEW:     1.835135   0x600001d58070       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17944576         0
-    DEL:     1.835501   0x600001d58070       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17956864     12288
+    HDR:        Clock      PID   ThreadID          Address LiveCnt Type                File                                           Line Function                        RSS      dRSS
+    NEW:     1.834382    39003    2277613   0x60000281a1d0       1 range_iterator      pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   23 example_reference_tracing  17911808  17911808
+    NEW:     1.834498    39003    2277613   0x7ff3db813920       1 StringAndTime       pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   25 example_reference_tracing  17920000      8192
+    NEW:     1.834551    39003    2277613   0x6000028015d0       1 datetime.datetime   pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   11 __init__                   17936384     16384
+    NEW:     1.834585    39003    2277613   0x600001d23310       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17940480      4096
+    DEL:     1.834927    39003    2277613   0x600001d23310       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17940480         0
+    NEW:     1.835052    39003    2277613   0x7ff3db813a80       2 StringAndTime       pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   25 example_reference_tracing  17944576      4096
+    NEW:     1.835088    39003    2277613   0x600002801850       2 datetime.datetime   pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   11 __init__                   17944576         0
+    NEW:     1.835135    39003    2277613   0x600001d58070       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17944576         0
+    DEL:     1.835501    39003    2277613   0x600001d58070       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17956864     12288
     8<---- Snip ---->8
-    NEW:     1.836333   0x600001d42e10       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17956864         0
-    DEL:     1.836920   0x600001d42e10       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17960960      4096
-    DEL:     1.837031   0x60000281a1d0       0 range_iterator      pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   23 example_reference_tracing  17960960         0
+    NEW:     1.836333    39003    2277613   0x600001d42e10       1 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17956864         0
+    DEL:     1.836920    39003    2277613   0x600001d42e10       0 itertools.repeat    Python-3.13.2/Lib/random.py                     471 choices                    17960960      4096
+    DEL:     1.837031    39003    2277613   0x60000281a1d0       0 range_iterator      pymemtrace/examples/ex_cPyMemTrace_RefTrace.py   23 example_reference_tracing  17960960         0
     8<---- Snip ---->8
-    DEL:     1.837098   0x7ff3db813920       1 StringAndTime       pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
-    DEL:     1.837108   0x6000028015d0       1 datetime.datetime   pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
-    DEL:     1.837119   0x7ff3d961a3c0       0 StringAndTime       pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
-    DEL:     1.837129   0x60000281a550       0 datetime.datetime   pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
-    NEW:     1.837155   0x60000166d4c0       1 _ModuleLockManager  <frozen importlib._bootstrap>                  1357 _find_and_load             17960960         0
-    NEW:     1.837185   0x600000f35860       1 _ModuleLock         <frozen importlib._bootstrap>                   443 _get_module_lock           17960960         0
-    NEW:     1.837200   0x6000018715e0       1 _thread.RLock       <frozen importlib._bootstrap>                   253 __init__                   17960960         0
-    NEW:     1.837213   0x600001d42d80       1 _thread.lock        <frozen importlib._bootstrap>                   254 __init__                   17960960         0
+    DEL:     1.837098    39003    2277613   0x7ff3db813920       1 StringAndTime       pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
+    DEL:     1.837108    39003    2277613   0x6000028015d0       1 datetime.datetime   pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
+    DEL:     1.837119    39003    2277613   0x7ff3d961a3c0       0 StringAndTime       pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
+    DEL:     1.837129    39003    2277613   0x60000281a550       0 datetime.datetime   pymemtrace/cpymemtrace_decs.py                   45 reference_tracingwrapper   17960960         0
+    NEW:     1.837155    39003    2277613   0x60000166d4c0       1 _ModuleLockManager  <frozen importlib._bootstrap>                  1357 _find_and_load             17960960         0
+    NEW:     1.837185    39003    2277613   0x600000f35860       1 _ModuleLock         <frozen importlib._bootstrap>                   443 _get_module_lock           17960960         0
+    NEW:     1.837200    39003    2277613   0x6000018715e0       1 _thread.RLock       <frozen importlib._bootstrap>                   253 __init__                   17960960         0
+    NEW:     1.837213    39003    2277613   0x600001d42d80       1 _thread.lock        <frozen importlib._bootstrap>                   254 __init__                   17960960         0
     8<---- Snip ---->8
     EOF
 
@@ -435,25 +468,25 @@ For example with this code:
 
 Three separate files will be generated:
 
-- ``20260325_121857_8_95352_O_0_PY3.13.2.log`` the outer file for ref_trace_0.
-- ``20260325_121858_9_95352_O_1_PY3.13.2.log`` the middle file for ref_trace_1.
-- ``20260325_121858_10_95352_O_2_PY3.13.2.log`` the inner file for ref_trace_2.
+- ``20260325_121857_8_95352_456_O_0_PY3.13.2.log`` the outer file for ref_trace_0.
+- ``20260325_121858_9_95352_456_O_1_PY3.13.2.log`` the middle file for ref_trace_1.
+- ``20260325_121858_10_95352_456_O_2_PY3.13.2.log`` the inner file for ref_trace_2.
 
-The outer file, ``20260325_121857_8_95352_O_0_PY3.13.2.log``, will have this content when the context switch
+The outer file, ``20260325_121857_8_95352_456_O_0_PY3.13.2.log``, will have this content when the context switch
 takes place and back.
 The second column is the clock:
 
 .. code-block:: text
 
-    MSG:     0.889521 # Detaching this Reference Tracing file wrapper. New file: pymemtrace/20260325_121858_9_95352_O_1_PY3.13.2.log
-    MSG:     0.890656 # Re-attaching this Reference Tracing file wrapper.
+    MSG:     0.889521 95352 456 # Detaching this Reference Tracing file wrapper. New file: pymemtrace/20260325_121858_9_95352_456_O_1_PY3.13.2.log
+    MSG:     0.890656 95352 456 # Re-attaching this Reference Tracing file wrapper.
 
 The middle file, ``20260325_121858_9_95352_O_1_PY3.13.2.log``, will have this content when the context switch
 takes place and back:
 
 .. code-block:: text
 
-    MSG:     0.890185 # Detaching this Reference Tracing file wrapper. New file: pymemtrace/20260325_121858_10_95352_O_2_PY3.13.2.log
-    MSG:     0.890488 # Re-attaching this Reference Tracing file wrapper.
+    MSG:     0.890185 95352 456 # Detaching this Reference Tracing file wrapper. New file: pymemtrace/20260325_121858_10_95352_456_O_2_PY3.13.2.log
+    MSG:     0.890488 95352 456 # Re-attaching this Reference Tracing file wrapper.
 
 The inner file has no context switches.
