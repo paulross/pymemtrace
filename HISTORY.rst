@@ -1,9 +1,12 @@
 History
 =======
 
-0.6.4rc0 (TODO)
+0.7.0 (2026-12-17)
 ------------------
 
+* cPyMemTrace is thread safe for Profile/Trace/Reference Tracing.
+* Extensive documentation information for multithreaded performance.
+* Add reference_tracing_ll_dump() to examine the Reference Tracing linked list structure.
 * Supported Python versions are: 3.9, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15
 * Development Status :: 5 - Production/Stable
 

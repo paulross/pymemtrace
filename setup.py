@@ -122,7 +122,7 @@ if sys.version_info.major >= 3 and sys.version_info.minor >= 13:
 
 setup(
     name='pymemtrace',
-    version='0.6.4rc0',
+    version='0.7.0',
     description="Python memory tracing.",
     long_description=readme + '\n\n' + history,
     long_description_content_type='text/x-rst',
@@ -145,7 +145,6 @@ setup(
         'Programming Language :: Python :: 3 :: Only',
         'Programming Language :: Python :: Implementation :: CPython',
         # https://devguide.python.org/versions/
-        'Programming Language :: Python :: 3.8',
         'Programming Language :: Python :: 3.9',
         'Programming Language :: Python :: 3.10',
         'Programming Language :: Python :: 3.11',
