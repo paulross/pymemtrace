@@ -167,6 +167,10 @@ the table:
     that is ``True`` if the process and thread IDs are included in the log file lines,
     ``False`` otherwise.
 
+.. warning::
+
+    This macro may be removed in future versions.
+
 The event types that are reported in the log file are:
 
 .. list-table:: **Logfile Event Types**
@@ -382,6 +386,10 @@ the table:
     ``cPyMemTrace`` has an attribute ``reference_tracing_log_has_pid_and_traceid``
     that is ``True`` if the process and thread IDs are included in the log file lines,
     ``False`` otherwise.
+
+.. warning::
+
+    This macro may be removed in future versions.
 
 The event types that are reported in the log file are:
 

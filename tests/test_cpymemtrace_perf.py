@@ -227,7 +227,7 @@ def test_no_tracing_baseline_performance_single_threaded(
 ):
     """Tests baseline with no Tracing."""
     time_start = time.perf_counter()
-    generic_tracing_push_pop_to_list(None, 'Main Thread', count, min_size, max_size)
+    generic_tracing_push_pop_to_list(None, 'MainThread', count, min_size, max_size)
     time_exec = time.perf_counter() - time_start
     print(
         f'Baseline, no tracing:'
@@ -286,7 +286,7 @@ def profile_to_temporary_file(
     """Tests Profiling writing creating a temporary file and a profiler and
     creating a count of StringAndTime of min_size, max_size.
     Returns the file data as a bytes object."""
-    message = f'reference_tracing_to_temporary_file():'
+    message = f'profile_to_temporary_file():'
     with tempfile.NamedTemporaryFile() as file:
         kwargs = {
             'message': message,
@@ -318,7 +318,7 @@ def test_profiling_performance_single_threaded(
     time_start = time.perf_counter()
     file_data = profile_to_temporary_file(
         d_rss_trigger,
-        'Main Thread', count, min_size, max_size
+        'MainThread', count, min_size, max_size
     )
     time_exec = time.perf_counter() - time_start
     file_lines = file_data.split(b"\n")
@@ -421,7 +421,7 @@ def test_tracing_performance_single_threaded(
     time_start = time.perf_counter()
     file_data = trace_to_temporary_file(
         d_rss_trigger,
-        'Main Thread', count, min_size, max_size
+        'MainThread', count, min_size, max_size
     )
     time_exec = time.perf_counter() - time_start
     file_lines = file_data.split(b"\n")
@@ -531,12 +531,12 @@ def test_reference_tracing_performance_single_threaded(
     time_start = time.perf_counter()
     file_data = reference_tracing_to_temporary_file(
         include_builtins, exclude_tp_names, include_tp_names, gc_collect_on_exit,
-        'Main Thread', count, min_size, max_size
+        'MainThread', count, min_size, max_size
     )
     time_exec = time.perf_counter() - time_start
     file_lines = file_data.split(b"\n")
     print(
-        'RefTrace:'
+        'RefTrace (single thread):'
         f' Time: {time_exec:10.6f} (s)'
         f' include_builtins {include_builtins:d}'
         f' exclude_tp_names {exclude_tp_names}'

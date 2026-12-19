@@ -308,19 +308,28 @@ BASELINE - DONE
     }
 
 
-def baseline_threaded_table() -> typing.List[str]:
+def baseline_multithreaded_table() -> typing.List[str]:
     baseline_no_threading = baseline_data_no_threads()
     baseline_with_threading = baseline_data_by_threads()
-    row = ['Ratio, no threading', ]
+    # row = ['Ratio, no threading', ]
+    row = ['Difference', ]
     for num_threads in sorted(baseline_with_threading.keys()):
-        row.append(f'{baseline_with_threading[num_threads] / baseline_no_threading:.3g}x')
+        value = baseline_with_threading[num_threads] / baseline_no_threading
+        # row.append(f'{value:.3g}x')
+        value = (value - 1) * 100
+        row.append(f'{value:+.2g}%')
     table = [
         ['Threads ->', ] + [str(k) for k in sorted(baseline_with_threading.keys())],
         row,
     ]
+    # return list_table_as_lines(
+    #     'Baseline with Threading',
+    #     '50' + ' 15' * len(baseline_with_threading),
+    #     table,
+    # )
     return list_table_as_lines(
         'Baseline with Threading',
-        '50' + ' 15' * len(baseline_with_threading),
+        '30' + ' 15' * len(baseline_with_threading),
         table,
     )
 
@@ -407,7 +416,7 @@ def profiling_baseline_table() -> typing.List[str]:
     )
 
 
-def profiling_table() -> typing.List[str]:
+def profiling_multithreaded_table() -> typing.List[str]:
     profiling_no_threading = profiling_data_single_thread()
     profiling_with_threading = profiling_data_by_threads()
     table = [
@@ -418,9 +427,11 @@ def profiling_table() -> typing.List[str]:
         for num_threads in sorted(profiling_with_threading['d_rss_trigger'][d_rss_trigger].keys()):
             value = profiling_with_threading["d_rss_trigger"][d_rss_trigger][num_threads]
             value /= profiling_no_threading["d_rss_trigger"][d_rss_trigger]
-            row.append(
-                f'{value:.3g}x'
-            )
+            # row.append(
+            #     f'{value:.3g}x'
+            # )
+            value = (value - 1) * 100
+            row.append(f'{value:+.2g}%')
         table.append(row)
     return list_table_as_lines(
         'Profiling with Threading',
@@ -511,7 +522,7 @@ def tracing_baseline_table() -> typing.List[str]:
     )
 
 
-def tracing_table() -> typing.List[str]:
+def tracing_multithreaded_table() -> typing.List[str]:
     tracing_no_threading = tracing_data_single_thread()
     tracing_with_threading = tracing_data_by_threads()
     table = [
@@ -522,9 +533,11 @@ def tracing_table() -> typing.List[str]:
         for num_threads in sorted(tracing_with_threading['d_rss_trigger'][d_rss_trigger].keys()):
             value = tracing_with_threading["d_rss_trigger"][d_rss_trigger][num_threads]
             value /= tracing_no_threading["d_rss_trigger"][d_rss_trigger]
-            row.append(
-                f'{value:.3g}x'
-            )
+            # row.append(
+            #     f'{value:.3g}x'
+            # )
+            value = (value - 1) * 100
+            row.append(f'{value:+.2g}%')
         table.append(row)
     return list_table_as_lines(
         'Tracing with Threading',
@@ -656,7 +669,7 @@ def reference_tracing_baseline_table() -> typing.List[str]:
     )
 
 
-def reference_tracing_table() -> typing.List[str]:
+def reference_tracing_multithreaded_table() -> typing.List[str]:
     reference_tracing_no_threading = reference_tracing_data_single_thread()
     reference_tracing_with_threading = reference_tracing_data_by_threads()
     table = [
@@ -673,9 +686,11 @@ def reference_tracing_table() -> typing.List[str]:
         for num_threads in sorted(reference_tracing_with_threading[test_name].keys()):
             value = reference_tracing_with_threading[test_name][num_threads]
             value /= reference_tracing_no_threading[test_name]
-            row.append(
-                f'{value:.3g}x'
-            )
+            # row.append(
+            #     f'{value:.3g}x'
+            # )
+            value = (value - 1) * 100
+            row.append(f'{value:+.2g}%')
         table.append(row)
     return list_table_as_lines(
         'Reference Tracing with Threading',
@@ -685,8 +700,8 @@ def reference_tracing_table() -> typing.List[str]:
 
 
 def print_page():
-    print()
-    print('\n'.join(performance_of_mutex_locks_table()))
+#     print()
+#     print('\n'.join(performance_of_mutex_locks_table()))
 #     print()
 #     print("""Each tracing technique imposes a cost.
 # Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
@@ -726,23 +741,23 @@ def print_page():
 #     print()
 #     print("""TODO:
 # """)
-#     print()
-#     print('\n'.join(baseline_threaded_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(profiling_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(tracing_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(reference_tracing_table()))
+    print()
+    print('\n'.join(baseline_multithreaded_table()))
+    print()
+    print("""TODO:
+""")
+    print()
+    print('\n'.join(profiling_multithreaded_table()))
+    print()
+    print("""TODO:
+""")
+    print()
+    print('\n'.join(tracing_multithreaded_table()))
+    print()
+    print("""TODO:
+""")
+    print()
+    print('\n'.join(reference_tracing_multithreaded_table()))
 
 
 def main() -> int:
