@@ -4967,7 +4967,17 @@ PyInit_cPyMemTrace(void) {
         Py_DECREF(m);
         return NULL;
     }
-
+    /* Add an object to the module:
+     *
+     * Prior to version 3.10 PyModule_AddObject was used.
+     * See: https://docs.python.org/3/c-api/module.html#c.PyModule_AddObject
+     * "Soft deprecated since version 3.13."
+     *
+     * Since version 3.10 PyModule_AddObjectRef is preferred.
+     * See: https://docs.python.org/3/c-api/module.html#c.PyModule_AddObjectRef
+     * "Part of the Stable ABI since version 3.10.'
+     * */
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 10
     if (PyModule_AddObjectRef(
             m,
             "profile_trace_log_has_pid_and_traceid",
@@ -4977,10 +4987,38 @@ PyInit_cPyMemTrace(void) {
             Py_False
 #endif
     )) {
-        Py_DECREF(&cpyReferenceTracingType);
+        Py_DECREF(&cpyProfileObjectType);
+        Py_DECREF(&cpyTraceObjectType);
         Py_DECREF(m);
         return NULL;
     }
+#else
+    /* Versions prior to 3.10
+     * TODO: Remove this whe we do not support those versions.
+     * */
+    if (PyModule_AddObject(
+            m,
+            "profile_trace_log_has_pid_and_traceid",
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+            Py_True
+#else
+            Py_False
+#endif
+    )) {
+        Py_DECREF(&cpyProfileObjectType);
+        Py_DECREF(&cpyTraceObjectType);
+        Py_DECREF(m);
+        return NULL;
+    } else {
+        /* Probably not needed as True and False are immortal. */
+#ifdef PYMEMTRACE_PROFILE_TRACE_OUTPUT_PID_THREAD_ID
+            Py_INCREF(Py_True);
+#else
+            Py_INCREF(Py_False);
+#endif
+
+    }
+#endif // PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 10
 
 #if PYMEMTRACE_REFERENCE_TRACING_AVAILABLE
     /* Add the Reference Tracing Simple object. */
@@ -5006,6 +5044,7 @@ PyInit_cPyMemTrace(void) {
         return NULL;
     }
 
+    /* We can safely use PyModule_AddObjectRef as we are Python 3.13+ */
     if (PyModule_AddObjectRef(
             m,
             "reference_tracing_log_has_pid_and_traceid",
