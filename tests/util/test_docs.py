@@ -2,6 +2,133 @@
 
 Based on example output:
 
+Single Threaded LAS to HTML
+---------------------------
+
+(TotalDepth_3.14_dev_A) ➜  TotalDepth git:(develop) ✗ time tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C
+
+NOTE: REPEAT = 5 for all tests. Time = is the time per test.
+
+----------------------------- RESULT REPEAT=5 -----------------------------
+Time =    0.520 log file =        0 lines =        0 Message: "Baseline"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    0.154  24.200%    482.6 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    0.298  20.324%    432.9 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    0.097  14.314%    357.2 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 2.852 s, 2232.6 ms/Mb
+Bye, bye!
+tdlastohtml example_data/LAS/data tmp/LASTOHTML_C  3.43s user 0.31s system 81% cpu 4.608 total
+
+
+---------------------------------- RESULT ---------------------------------
+Time =    5.636 log file =   56,625 lines =      268 Message: "cPyMemTrace.Profile d_rss_trigger=-1"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    1.422  24.200%   4461.0 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    3.038  20.324%   4413.0 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    0.977  14.314%   3615.6 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 28.190 s, 22069.0 ms/Mb
+Bye, bye!
+tdlastohtml example_data/LAS/data tmp/LASTOHTML_C  15.08s user 13.80s system 98% cpu 29.253 total
+
+---------------------------------- RESULT ---------------------------------
+Time =   21.938 log file = 952,976,353 lines = 4,397,076 Message: "cPyMemTrace.Profile d_rss_trigger=0"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    6.052  24.200%  18992.7 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728   16.638  20.324%  24165.5 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    3.791  14.314%  14030.8 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 146.906 s, 115007.8 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  66.69s user 65.53s system 89% cpu 2:28.28 total
+
+---------------------------------- RESULT ---------------------------------
+Time =    7.207 log file =   54,062 lines =      256 Message: "cPyMemTrace.Trace d_rss_trigger=-1"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    1.859  24.200%   5832.2 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    4.079  20.324%   5924.6 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    1.379  14.314%   5104.9 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 36.040 s, 28214.8 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  17.59s user 19.23s system 99% cpu 37.095 total
+
+---------------------------------- RESULT ---------------------------------
+Time =   31.200 log file = 1,515,309,911 lines = 6,997,483 Message: "cPyMemTrace.Trace d_rss_trigger=0"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    7.173  24.200%  22509.9 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728   16.256  20.324%  23611.0 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    5.570  14.314%  20617.2 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 228.079 s, 178556.1 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  94.74s user 108.59s system 88% cpu 3:49.49 total
+
+---------------------------------- RESULT ---------------------------------
+Time =    6.859 log file = 202,762,873 lines =  708,468 Message: "cPyMemTrace.ReferenceTracing include_builtins=False"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    1.768  24.200%   5547.5 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    3.508  20.324%   5094.5 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    1.271  14.314%   4703.6 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 37.937 s, 29699.4 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  17.96s user 20.30s system 97% cpu 39.350 total
+
+---------------------------------- RESULT ---------------------------------
+Time =   34.645 log file = 1,182,005,924 lines = 4,152,294 Message: "cPyMemTrace.ReferenceTracing include_builtins=True"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865   10.389  24.200%  32601.6 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728   16.777  20.324%  24367.6 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551   10.062  14.314%  37244.1 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 229.656 s, 179790.8 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  75.40s user 133.53s system 90% cpu 3:50.65 total
+
+---------------------------------- RESULT ---------------------------------
+Time =    0.714 log file =    7,204 lines =       29 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,]"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    0.167  24.200%    522.8 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    0.341  20.324%    496.0 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    0.138  14.314%    510.5 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 3.655 s, 2861.3 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  4.43s user 0.30s system 98% cpu 4.820 total
+
+---------------------------------- RESULT ---------------------------------
+Time =    0.731 log file =    6,058 lines =       25 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,] gc_collect_on_exit=-1"
+------------------------------- RESULT DONE -------------------------------
+Common path: example_data/LAS/data
+         Size In   Size Out     Time  Ratio %    ms/Mb Fail? Path
+---------------- ---------- -------- -------- -------- ----- ----
+         334,153     80,865    0.187  24.200%    587.7 False "DILLSON-1_WELL_LOGS_FILE-013.LIS_0.las"
+         721,954    146,728    0.400  20.324%    581.3 False "DILLSON-1_WELL_LOGS_FILE-037.LIS_0.las"
+         283,294     40,551    0.142  14.314%    525.1 False "DILLSON-1_WELL_LOGS_FILE-049.LIS_0.las"
+Processed 3 files and 1,339,401 bytes in 3.655 s, 2861.6 ms/Mb
+Bye, bye!
+tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C  4.43s user 0.29s system 96% cpu 4.886 total
+
+
+
 Checking the cost of mutex locks
 --------------------------------
 
@@ -193,6 +320,58 @@ def list_table_as_lines(
     return ret
 
 
+def single_threaded_lastohtml_table():
+    """Table based on time tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C
+    """
+    table = [
+        [
+            'Test', 'Time (s)', 'Relative', 'Log Size', 'Log Lines',
+        ],
+        [
+            'Baseline', '0.520', '0x', '0', '0',
+        ],
+        # Time =    5.636 log file =   56,625 lines =      268 Message: "cPyMemTrace.Profile d_rss_trigger=-1"
+        [
+            'Profile ``d_rss_trigger=-1``', f'{5.636:.3g}', f'{5.636 / 0.520:.3g}x', '56K', '268',
+        ],
+        # Time =   21.938 log file = 952,976,353 lines = 4,397,076 Message: "cPyMemTrace.Profile d_rss_trigger=0"
+        [
+            'Profile ``d_rss_trigger=0``', f'{21.938:.3g}', f'{21.938 / 0.520:.3g}x', '952M', '4.4M',
+        ],
+        # Time =    7.207 log file =   54,062 lines =      256 Message: "cPyMemTrace.Trace d_rss_trigger=-1"
+        [
+            'Trace ``d_rss_trigger=-1``', f'{7.207:.3g}', f'{7.207 / 0.520:.3g}x', '54K', '256',
+        ],
+        # Time =   31.200 log file = 1,515,309,911 lines = 6,997,483 Message: "cPyMemTrace.Trace d_rss_trigger=0"
+        [
+            'Trace ``d_rss_trigger=0``', f'{31.200:.3g}', f'{31.200 / 0.520:.3g}x', '1.5G', '7M',
+        ],
+        # Time =    6.859 log file = 202,762,873 lines =  708,468 Message: "cPyMemTrace.ReferenceTracing include_builtins=False"
+        [
+            'Ref. Trace ``include_builtins=False``', f'{6.859:.3g}', f'{6.859 / 0.520:.3g}x', '202M', '708K',
+        ],
+        # Time =   34.645 log file = 1,182,005,924 lines = 4,152,294 Message: "cPyMemTrace.ReferenceTracing include_builtins=True"
+        [
+            'Ref. Trace ``include_builtins=True``', f'{34.645:.3g}', f'{34.645 / 0.520:.3g}x', '1.2G', '4M',
+        ],
+        # Time =    0.714 log file =    7,204 lines =       29 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,]"
+        [
+            "Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,]``", f'{0.714:.3g}',
+            f'{0.714 / 0.520:.3g}x', '7K', '29',
+        ],
+        # Time =    0.731 log file =    6,058 lines =       25 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,] gc_collect_on_exit=-1"
+        [
+            "Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,], gc_collect_on_exit=-1``",
+            f'{0.731:.3g}', f'{0.731 / 0.520:.3g}x', '6K', '25',
+        ],
+    ]
+    return list_table_as_lines(
+        'Single Threaded Real World Application',
+        '30' + (' 15' * 4),  # + ' 30',
+        table,
+    )
+
+
 PERFORMANCE_OF_MUTEX_LOCKS = {
     'not_thread_safe': {
         'Baseline, no tracing': 0.634546,
@@ -231,7 +410,6 @@ PERFORMANCE_OF_MUTEX_LOCKS = {
     }
 }
 
-
 def get_dict_value(d, t):
     while len(t) > 1:
         d = d[t[0]]
@@ -242,7 +420,7 @@ def get_dict_value(d, t):
 
 def performance_of_mutex_locks_table() -> typing.List[str]:
     table = [
-        ['Test', 'No Locks (s)', 'With Locks (s)', '% Change',]
+        ['Test', 'No Locks (s)', 'With Locks (s)', '% Change', ]
     ]
     for key_tuple in (
             ('Baseline, no tracing',),
@@ -269,8 +447,7 @@ def performance_of_mutex_locks_table() -> typing.List[str]:
         'Cost of Mutex Locks',
         '60' + (' 15' * 3) + ' 30',
         table,
-        )
-
+    )
 
 def baseline_data_no_threads() -> float:
     """Returns based on:
@@ -281,7 +458,6 @@ Baseline, no tracing: Time:   0.639174 (s) count 64 min_size 65536 max_size 6553
 BASELINE - DONE
 """
     return 0.639174
-
 
 def baseline_data_by_threads() -> typing.Dict[int, float]:
     """Returns based on:
@@ -306,7 +482,6 @@ BASELINE - DONE
         32: 0.648888,
         64: 0.631490,
     }
-
 
 def baseline_multithreaded_table() -> typing.List[str]:
     baseline_no_threading = baseline_data_no_threads()
@@ -333,7 +508,6 @@ def baseline_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-
 def profiling_data_single_thread() -> typing.Dict[str, typing.Dict[int, float]]:
     """~Returns a dict of results for a single threaded test.
     Based on:
@@ -350,7 +524,6 @@ PROFILING - DONE
             0: 76.350907,
         }
     }
-
 
 def profiling_data_by_threads() -> typing.Dict[str, typing.Dict[int, typing.Dict[int, float]]]:
     """Based on:
@@ -396,7 +569,6 @@ PROFILING - DONE
         }
     }
 
-
 def profiling_baseline_table() -> typing.List[str]:
     baseline_value = baseline_data_no_threads()
     profiling_no_threading = profiling_data_single_thread()
@@ -414,7 +586,6 @@ def profiling_baseline_table() -> typing.List[str]:
         '60' + ' 30',
         table,
     )
-
 
 def profiling_multithreaded_table() -> typing.List[str]:
     profiling_no_threading = profiling_data_single_thread()
@@ -439,7 +610,6 @@ def profiling_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-
 def tracing_data_single_thread() -> typing.Dict[str, typing.Dict[int, float]]:
     """~Returns a dict of results for a single threaded test.
     Based on:
@@ -456,7 +626,6 @@ TRACING - DONE
             0: 17.403005,
         }
     }
-
 
 def tracing_data_by_threads() -> typing.Dict[str, typing.Dict[int, typing.Dict[int, float]]]:
     """Based on:
@@ -502,7 +671,6 @@ TRACING - DONE
         }
     }
 
-
 def tracing_baseline_table() -> typing.List[str]:
     baseline_value = baseline_data_no_threads()
     tracing_no_threading = tracing_data_single_thread()
@@ -520,7 +688,6 @@ def tracing_baseline_table() -> typing.List[str]:
         '60' + ' 30',
         table,
     )
-
 
 def tracing_multithreaded_table() -> typing.List[str]:
     tracing_no_threading = tracing_data_single_thread()
@@ -545,7 +712,6 @@ def tracing_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-
 def reference_tracing_data_single_thread() -> typing.Dict[str, float]:
     """~Returns a dict of results for a single threaded test.
     Based on:
@@ -565,7 +731,6 @@ REFERENCE TRACING - DONE
         '``[\'StringAndTime\',]``': 0.748363,
         '``[\'StringAndTime\',]``, No GC': 0.755158
     }
-
 
 def reference_tracing_data_by_threads() -> typing.Dict[str, typing.Dict[int, float]]:
     """Based on:
@@ -645,7 +810,6 @@ REFERENCE TRACING - DONE
         },
     }
 
-
 def reference_tracing_baseline_table() -> typing.List[str]:
     baseline_value = baseline_data_no_threads()
     reference_tracing_no_threading = reference_tracing_data_single_thread()
@@ -667,7 +831,6 @@ def reference_tracing_baseline_table() -> typing.List[str]:
         '60' + ' 30',
         table,
     )
-
 
 def reference_tracing_multithreaded_table() -> typing.List[str]:
     reference_tracing_no_threading = reference_tracing_data_single_thread()
@@ -700,6 +863,9 @@ def reference_tracing_multithreaded_table() -> typing.List[str]:
 
 
 def print_page():
+    print()
+    print('\n'.join(single_threaded_lastohtml_table()))
+
 #     print()
 #     print('\n'.join(performance_of_mutex_locks_table()))
 #     print()
@@ -741,23 +907,23 @@ def print_page():
 #     print()
 #     print("""TODO:
 # """)
-    print()
-    print('\n'.join(baseline_multithreaded_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(profiling_multithreaded_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(tracing_multithreaded_table()))
-    print()
-    print("""TODO:
-""")
-    print()
-    print('\n'.join(reference_tracing_multithreaded_table()))
+#     print()
+#     print('\n'.join(baseline_multithreaded_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(profiling_multithreaded_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(tracing_multithreaded_table()))
+#     print()
+#     print("""TODO:
+# """)
+#     print()
+#     print('\n'.join(reference_tracing_multithreaded_table()))
 
 
 def main() -> int:

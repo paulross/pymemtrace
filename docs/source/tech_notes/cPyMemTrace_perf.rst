@@ -43,7 +43,149 @@ The command used was:
 
 .. code-block::  shell
 
-    time tdlastohtml --log-process=0.25  example_data/LAS/data tmp/LASTOHTML_A
+    time tdlastohtml example_data/LAS/data tmp/LASTOHTML_A
+
+.. list-table:: **Single Threaded Real World Application**
+   :widths: 30 15 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Relative
+     - Log Size
+     - Log Lines
+   * - Baseline
+     - 0.520
+     - 0x
+     - 0
+     - 0
+   * - Profile ``d_rss_trigger=-1``
+     - 5.64
+     - 10.8x
+     - 56K
+     - 268
+   * - Profile ``d_rss_trigger=0``
+     - 21.9
+     - 42.2x
+     - 952M
+     - 4.4M
+   * - Trace ``d_rss_trigger=-1``
+     - 7.21
+     - 13.9x
+     - 54K
+     - 256
+   * - Trace ``d_rss_trigger=0``
+     - 31.2
+     - 60x
+     - 1.5G
+     - 7M
+   * - Ref. Trace ``include_builtins=False``
+     - 6.86
+     - 13.2x
+     - 202M
+     - 708K
+   * - Ref. Trace ``include_builtins=True``
+     - 34.6
+     - 66.6x
+     - 1.2G
+     - 4M
+   * - Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,]``
+     - 0.714
+     - 1.37x
+     - 7K
+     - 29
+   * - Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,], gc_collect_on_exit=-1``
+     - 0.731
+     - 1.41x
+     - 6K
+     - 25
+
+.. list-table:: **Single Threaded Real World Application**
+   :widths: 30 15 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Relative
+     - Log Size
+     - Log Lines
+   * - Baseline
+     - 0.520
+     - 0x
+     - 0
+     - 0
+   * - Profile ``d_rss_trigger=-1``
+     - 5.64
+     - 10.8x
+     - 56K
+     - 268
+   * - Profile ``d_rss_trigger=0``
+     - 21.9
+     - 42.2x
+     - 952M
+     - 4.4M
+
+.. list-table:: **Single Threaded Real World Application**
+   :widths: 30 15 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Relative
+     - Log Size
+     - Log Lines
+   * - Baseline
+     - 0.520
+     - 0x
+     - 0
+     - 0
+   * - Trace ``d_rss_trigger=-1``
+     - 7.21
+     - 13.9x
+     - 54K
+     - 256
+   * - Trace ``d_rss_trigger=0``
+     - 31.2
+     - 60x
+     - 1.5G
+     - 7M
+
+
+.. list-table:: **Single Threaded Real World Application**
+   :widths: 50 15 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Relative
+     - Log Size
+     - Log Lines
+   * - Baseline
+     - 0.520
+     - 0x
+     - 0
+     - 0
+   * - Ref. Trace, default
+     - 6.86
+     - 13.2x
+     - 202M
+     - 708K
+   * - ``include_builtins=True``
+     - 34.6
+     - 66.6x
+     - 1.2G
+     - 4M
+   * - ``include_tp_names=['LASSection,]``
+     - 0.714
+     - 1.37x
+     - 7K
+     - 29
+   * - ``include_tp_names=['LASSection,], gc_collect_on_exit=-1``
+     - 0.731
+     - 1.41x
+     - 6K
+     - 25
+
 
 .. _tech_notes-cpymemtrace_perf_profiling:
 
