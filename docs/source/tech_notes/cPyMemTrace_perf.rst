@@ -660,30 +660,6 @@ Reference Tracing logs every allocation of an Python object.
 
 TODO:
 
-
-.. list-table:: **Baseline with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - Ratio, no threading
-     - 0.991x
-     - 1.01x
-     - 1.02x
-     - 1.01x
-     - 1.03x
-     - 1.02x
-     - 0.988x
-
-TODO:
-
 .. list-table:: **Baseline with Threading**
    :widths: 30 15 15 15 15 15 15 15
    :header-rows: 1
@@ -705,38 +681,6 @@ TODO:
      - +1.5%
      - -1.2%
 
-
-TODO:
-
-
-.. list-table:: **Profiling with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - ``d_rss_trigger=-1``
-     - 1.02x
-     - 1.06x
-     - 1.09x
-     - 1.18x
-     - 1.4x
-     - 1.76x
-     - 2x
-   * - ``d_rss_trigger=0``
-     - 0.949x
-     - 0.946x
-     - 0.973x
-     - 1.04x
-     - 1.18x
-     - 1.38x
-     - 1.9x
 
 TODO:
 
@@ -771,38 +715,6 @@ TODO:
 
 TODO:
 
-
-.. list-table:: **Tracing with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - ``d_rss_trigger=-1``
-     - 0.983x
-     - 1.03x
-     - 1.06x
-     - 1.13x
-     - 1.28x
-     - 1.34x
-     - 1.27x
-   * - ``d_rss_trigger=0``
-     - 1.02x
-     - 1.04x
-     - 1.08x
-     - 1.13x
-     - 1.26x
-     - 1.47x
-     - 1.67x
-
-TODO:
-
 .. list-table:: **Tracing with Threading**
    :widths: 50 15 15 15 15 15 15 15
    :header-rows: 1
@@ -831,55 +743,6 @@ TODO:
      - +26%
      - +47%
      - +67%
-
-TODO:
-
-
-.. list-table:: **Reference Tracing with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - No Builtins
-     - 1.01x
-     - 0.966x
-     - 1.02x
-     - 1.09x
-     - 1.23x
-     - 1.41x
-     - 1.84x
-   * - With Builtins
-     - 1.03x
-     - 1.04x
-     - 1.04x
-     - 1.06x
-     - 1.1x
-     - 1.19x
-     - 1.39x
-   * - ``['StringAndTime',]``
-     - 1x
-     - 1.02x
-     - 1.06x
-     - 1.12x
-     - 1.29x
-     - 1.45x
-     - 1.9x
-   * - ``['StringAndTime',]``, No GC
-     - 0.975x
-     - 1.02x
-     - 1.01x
-     - 1.01x
-     - 1x
-     - 1.05x
-     - 1.04x
-
 
 TODO:
 
