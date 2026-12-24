@@ -348,11 +348,11 @@ def single_threaded_lastohtml_table():
         ],
         # Time =    6.859 log file = 202,762,873 lines =  708,468 Message: "cPyMemTrace.ReferenceTracing include_builtins=False"
         [
-            'Ref. Trace ``include_builtins=False``', f'{6.859:.3g}', f'{6.859 / 0.520:.3g}x', '202M', '708K',
+            'Ref. Trace ``include_builtins=False``', f'{6.859:.3g}', f'{6.859 / 0.520:.3g}x', '202M', '708,468',
         ],
         # Time =   34.645 log file = 1,182,005,924 lines = 4,152,294 Message: "cPyMemTrace.ReferenceTracing include_builtins=True"
         [
-            'Ref. Trace ``include_builtins=True``', f'{34.645:.3g}', f'{34.645 / 0.520:.3g}x', '1.2G', '4M',
+            'Ref. Trace ``include_builtins=True``', f'{34.645:.3g}', f'{34.645 / 0.520:.3g}x', '1.2G', '4,152,294',
         ],
         # Time =    0.714 log file =    7,204 lines =       29 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,]"
         [

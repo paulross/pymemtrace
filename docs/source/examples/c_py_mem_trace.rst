@@ -695,7 +695,7 @@ and much smaller.
      - By default these are ignored
      - If ``include_builtins=True`` is set then these will be reported.
        Typically this makes the running time and the log file size 2x to 4x bigger.
-       See :ref:`tech_notes-cpymemtrace_perf_reference_tracing_performance` for a comprehensive
+       See :ref:`tech_notes-cpymemtrace_perf` for a comprehensive
        performance analysis.
        The builtin types are those C types that have a ``Py*_Check()`` function.
        These include all numeric types, containers (tuple, list, dict, set, frozenset), strings, bytes and so on.

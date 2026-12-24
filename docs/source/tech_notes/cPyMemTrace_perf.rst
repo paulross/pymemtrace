@@ -9,7 +9,7 @@
 Technical Note on ``cPyMemTrace`` Performance
 =============================================
 
-:py:mod:`pymemtrace.cPyMemTrace` contains Python profilers and tracers written in 'C' that logs the
+:py:mod:`pymemtrace.cPyMemTrace` contains Python profilers and tracers written in C that logs the
 runtime information including the `Resident Set Size <https://en.wikipedia.org/wiki/Resident_set_size>`_
 for every Python and C call and return or object allocation and de-allocation as required.
 
@@ -19,7 +19,7 @@ for every Python and C call and return or object allocation and de-allocation as
 Test Program and Data
 ------------------------------
 
-Two tests were created:
+Two different tests were created:
 
 * A 'Real World' single threaded application.
   This illustrates the advantages, and cost, of tracing.
@@ -37,157 +37,17 @@ The program reads remote sensing structured text files containing static data an
 and summarised them as HTML pages.
 The input was 3 files totalling 1.3Mb.
 
-Platform was a Mac Book Pro (late 2018) 2.7 GHz Intel Core i7 running macOS Ventura 13.5.
-
 The command used was:
 
 .. code-block::  shell
 
     time tdlastohtml example_data/LAS/data tmp/LASTOHTML_A
 
-.. list-table:: **Single Threaded Real World Application**
-   :widths: 30 15 15 15 15
-   :header-rows: 1
+Although the result of ``time`` is interesting it includes the startup time of Python itself
+which can be considerable compared to the applicaation.
+The timings here are created by Python's ``time.perf_counter()`` across the actual execution code.
 
-   * - Test
-     - Time (s)
-     - Relative
-     - Log Size
-     - Log Lines
-   * - Baseline
-     - 0.520
-     - 0x
-     - 0
-     - 0
-   * - Profile ``d_rss_trigger=-1``
-     - 5.64
-     - 10.8x
-     - 56K
-     - 268
-   * - Profile ``d_rss_trigger=0``
-     - 21.9
-     - 42.2x
-     - 952M
-     - 4.4M
-   * - Trace ``d_rss_trigger=-1``
-     - 7.21
-     - 13.9x
-     - 54K
-     - 256
-   * - Trace ``d_rss_trigger=0``
-     - 31.2
-     - 60x
-     - 1.5G
-     - 7M
-   * - Ref. Trace ``include_builtins=False``
-     - 6.86
-     - 13.2x
-     - 202M
-     - 708K
-   * - Ref. Trace ``include_builtins=True``
-     - 34.6
-     - 66.6x
-     - 1.2G
-     - 4M
-   * - Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,]``
-     - 0.714
-     - 1.37x
-     - 7K
-     - 29
-   * - Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,], gc_collect_on_exit=-1``
-     - 0.731
-     - 1.41x
-     - 6K
-     - 25
-
-.. list-table:: **Single Threaded Real World Application**
-   :widths: 30 15 15 15 15
-   :header-rows: 1
-
-   * - Test
-     - Time (s)
-     - Relative
-     - Log Size
-     - Log Lines
-   * - Baseline
-     - 0.520
-     - 0x
-     - 0
-     - 0
-   * - Profile ``d_rss_trigger=-1``
-     - 5.64
-     - 10.8x
-     - 56K
-     - 268
-   * - Profile ``d_rss_trigger=0``
-     - 21.9
-     - 42.2x
-     - 952M
-     - 4.4M
-
-.. list-table:: **Single Threaded Real World Application**
-   :widths: 30 15 15 15 15
-   :header-rows: 1
-
-   * - Test
-     - Time (s)
-     - Relative
-     - Log Size
-     - Log Lines
-   * - Baseline
-     - 0.520
-     - 0x
-     - 0
-     - 0
-   * - Trace ``d_rss_trigger=-1``
-     - 7.21
-     - 13.9x
-     - 54K
-     - 256
-   * - Trace ``d_rss_trigger=0``
-     - 31.2
-     - 60x
-     - 1.5G
-     - 7M
-
-
-.. list-table:: **Single Threaded Real World Application**
-   :widths: 50 15 15 15 15
-   :header-rows: 1
-
-   * - Test
-     - Time (s)
-     - Relative
-     - Log Size
-     - Log Lines
-   * - Baseline
-     - 0.520
-     - 0x
-     - 0
-     - 0
-   * - Ref. Trace, default
-     - 6.86
-     - 13.2x
-     - 202M
-     - 708K
-   * - ``include_builtins=True``
-     - 34.6
-     - 66.6x
-     - 1.2G
-     - 4M
-   * - ``include_tp_names=['LASSection,]``
-     - 0.714
-     - 1.37x
-     - 7K
-     - 29
-   * - ``include_tp_names=['LASSection,], gc_collect_on_exit=-1``
-     - 0.731
-     - 1.41x
-     - 6K
-     - 25
-
-
-.. _tech_notes-cpymemtrace_perf_profiling:
+.. _tech_notes-cpymemtrace_perf_single_threaded_profiling:
 
 Profiling
 ---------------------------------------
@@ -202,21 +62,21 @@ For example:
     from pymemtrace import cpymemtrace_decs
 
     @cpymemtrace_decs.profile(
-        message="LASToHTML Profile d_rss_trigger=0",
-        d_rss_trigger=0,
+        message="LASToHTML Profile d_rss_trigger=-1",
+        d_rss_trigger=-1,
     )
     def process_arguments(args, log_level):
         # Execution code here.
         pass
 
-In this exercise there were 4.4m profiling events.
-When ``d_rss_trigger=-1`` then only events that change the RSS by >= the page size (4096 bytes) are reported.
-When ``d_rss_trigger=0`` then all events are reported.
-
-.. _tech_notes-cpymemtrace_perf_profiling_performance:
+.. _tech_notes-cpymemtrace_perf_single_threaded_profiling_performance:
 
 Profiling Performance
 ^^^^^^^^^^^^^^^^^^^^^
+
+In this exercise there were 4.4m profiling events.
+When ``d_rss_trigger=-1`` then only events that change the RSS by >= the page size (4096 bytes) are reported.
+When ``d_rss_trigger=0`` then all events are reported.
 
 Here is the cost of profiling given various options:
 
@@ -231,34 +91,34 @@ Here is the cost of profiling given various options:
      - Log Lines
      - Notes
    * - No Profiling
-     - 0.765
+     - 0.520
      - 1x
      - 0
      - 0
      - Baseline execution.
    * - Profile
-     - 6.81
-     - 8.9x
+     - 5.64
+     - 10.8x
      - 399K
      - 2,095
      - ``d_rss_trigger=-1``
    * - Profile, all events
-     - 32.4
-     - 42x
+     - 21.9
+     - 42.2x
      - 831M
      - 4,428,053
      - ``d_rss_trigger=0``
 
-As expected reporting every event is about four times as expensive (in time) compared to those events
-that trigger large changes in the RSS.
+Conclusion: Profiling all events imposes a high cost, profiling *significant* events only then reduces
+that cost around four fold.
 
-.. _tech_notes-cpymemtrace_perf_tracing:
+.. _tech_notes-cpymemtrace_perf_single_threaded_tracing:
 
 Tracing
---------
+---------------------------------------
 
-The :py:class:`pymemtrace.cPyMemTrace.Trace` class that logs pure Python code,
-it ignores C call, and return events.
+The :py:class:`pymemtrace.cPyMemTrace.Trace` class that logs A Tracer that is suitable for logging pure Python code.
+This ignores C call, and return events.
 ``pymemtrace`` provides a decorator :py:func:`pymemtrace.cpymemtrace_decs.trace` that will profile a function.
 For example:
 
@@ -267,26 +127,25 @@ For example:
     from pymemtrace import cpymemtrace_decs
 
     @cpymemtrace_decs.trace(
-        message="LASToHTML Trace d_rss_trigger=0",
-        d_rss_trigger=0,
+        message="LASToHTML Profile d_rss_trigger=-1",
+        d_rss_trigger=-1,
     )
     def process_arguments(args, log_level):
         # Execution code here.
         pass
 
-In this exercise there were 7m profiling events.
-When ``d_rss_trigger=-1`` then only events that change the RSS by >= the page size (4096 bytes) are reported.
-When ``d_rss_trigger=0`` then all events are reported.
-
-
-.. _tech_notes-cpymemtrace_perf_tracing_performance:
+.. _tech_notes-cpymemtrace_perf_single_threaded_tracing_performance:
 
 Tracing Performance
 ^^^^^^^^^^^^^^^^^^^
 
+In this exercise there were 7m profiling events.
+When ``d_rss_trigger=-1`` then only events that change the RSS by >= the page size (4096 bytes) are reported.
+When ``d_rss_trigger=0`` then all events are reported.
+
 Here is the cost of tracing given various options:
 
-.. list-table:: **cPyMemTrace Tracing Performance**
+.. list-table:: **cPyMemTrace Tracing a Single Threaded Application**
    :widths: 30 15 15 15 15 50
    :header-rows: 1
 
@@ -297,27 +156,28 @@ Here is the cost of tracing given various options:
      - Log Lines
      - Notes
    * - No Tracing
-     - 0.765
-     - 1x
+     - 0.520
+     - 0x
      - 0
      - 0
      - Baseline execution.
    * - Trace
-     - 13.0
-     - 17x
+     - 7.21
+     - 13.9x
      - 443K
      - 2,326
      - ``d_rss_trigger=-1``
    * - Trace, all
-     - 47.6
-     - 62x
-     - 1.3G
+     - 31.2
+     - 60x
+     - 1.5G
      - 7,044,826
      - ``d_rss_trigger=0``
 
-This is similar to Profiling but the event count is much larger and that shows up in the runtime cost.
+Conclusion: This is similar to Profiling but the event count is around 2x larger
+and that shows up in the runtime cost.
 
-.. _tech_notes-cpymemtrace_perf_reference_tracing:
+.. _tech_notes-cpymemtrace_perf_single_threaded_reference_tracing:
 
 Reference Tracing
 -----------------
@@ -405,14 +265,14 @@ full Garbage Collection run before closing the log file:
         # Execution code here.
         pass
 
-.. _tech_notes-cpymemtrace_perf_reference_tracing_performance:
+.. _tech_notes-cpymemtrace_perf_single_threaded_reference_tracing_performance:
 
 Reference Tracing Performance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Here are the results compared to the baseline of no tracing:
 
-.. list-table:: **cPyMemTrace Reference Tracing Performance**
+.. list-table:: **cPyMemTrace Ref. Tracing a Single Threaded Application**
    :widths: 30 15 15 15 15 50
    :header-rows: 1
 
@@ -423,107 +283,44 @@ Here are the results compared to the baseline of no tracing:
      - Log Lines
      - Notes
    * - No Tracing
-     - 1.5
-     - 1x
+     - 0.520
+     - 0x
      - 0
      - 0
      - Baseline execution.
    * - Ref Trace, no builtins
-     - 4.79
-     - 3.2x
-     - 188M
-     - 711k
+     - 6.86
+     - 13.2x
+     - 202M
+     - 708,468
      - ``include_builtins=False``
    * - Ref Trace, with builtins
-     - 22.03
-     - 14.7x
-     - 1.1G
-     - 4.2M
+     - 34.6
+     - 66.6x
+     - 1.2G
+     - 4,152,294
      - ``include_builtins=True``
    * - Ref Trace, single class
-     - 2.07
-     - 1.38x
-     - 3.6K
-     - 16
+     - 0.714
+     - 1.37x
+     - 7K
+     - 29
      - ``include_tp_names=['LASSection',]`` ``gc_collect_on_exit=-1``
    * - Ref Trace, single class, with GC
-     - 1.73
-     - 1.15x
-     - 6.8K
-     - 28
+     - 0.731
+     - 1.41x
+     - 6K
+     - 25
      - ``include_tp_names=['LASSection',]``
 
 Reference tracing can be quite invasive as it can record *every* Python object allocation and de-allocation.
-Including builtins can increse the executions time by 5x compared to ignoring builtins.
+Including builtins can inccrese the executions time by 5x compared to ignoring builtins.
 
 Reference tracing a single type is remarkably effective and efficient.
 The Garbage Collection run adds very little to the execution time.
 
 
-Reference Tracing With DEBUG Set
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-In ``setup.py`` a flag, ``DEBUG`` can be set ``True`` or ``False``.
-If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integrity checks.
-This looks at what those extra integrity checks cost.
-
-.. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
-   :widths: 15 15 15 30 15 15 35
-   :header-rows: 1
-
-   * - Tracing
-     - DEBUG
-     - Builtins
-     - Types
-     - GC
-     - Relative Timing
-     - Notes
-   * - No
-     - False
-     - N/A
-     - N/A
-     - N/A
-     - 1x
-     - Baseline execution.
-   * - No
-     - True
-     - N/A
-     - N/A
-     - N/A
-     - 1.003x
-     -
-   * - Yes
-     - True
-     - No
-     - All
-     - Yes
-     - 1.651x
-     -
-   * - Yes
-     - True
-     - Yes
-     - All
-     - Yes
-     - 1.125x
-     -
-   * - Yes
-     - True
-     - No
-     - ``['LASSection',]``
-     - Yes
-     - 1.275x
-     -
-   * - Yes
-     - True
-     - No
-     - ``['LASSection',]``
-     - No
-     - 1.414x
-     -
-
-Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.
-
-.. _tech_notes-cpymemtrace_threaded_performance:
+.. _tech_notes-cpymemtrace_perf_multithreaded_application:
 
 ---------------------------------
 A Multithreaded Application
@@ -778,9 +575,11 @@ Conclusions:
 - Reference Tracing specified types makes a small improvement in the runtime and a much more focussed log.
 - Reference Tracing Using GC does not add significant cost.
 
+
+.. _tech_notes-cpymemtrace_perf_multithreaded_performance:
+
 Multi-Threaded Performance
 ------------------------------
-
 
 Each tracing technique imposes a cost.
 Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
@@ -809,7 +608,7 @@ A value 0 means every event is logged.
      - 119x
 
 This is very invasive as every C function call and return is reported.
-See :ref:`tech_notes-cpymemtrace_perf_profiling_performance` for a
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
 comparison with a "real world" application.
 
 
@@ -834,7 +633,7 @@ This takes the same parameters as ``cPyMemTrace.Profile``.
      - 27.2x
 
 This is less invasive than using ``cPyMemTrace.Profile``.
-See :ref:`tech_notes-cpymemtrace_perf_tracing_performance` for a
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
 comparison with a "real world" application.
 
 
@@ -1132,3 +931,69 @@ TODO:
 
 Process finished with exit code 0
 
+
+.. _tech_notes-cpymemtrace_perf_single_threaded_debug:
+
+----------------------------------------------------
+The Effect of setting ``DEBUG`` on Reference Tracing
+----------------------------------------------------
+
+In ``setup.py`` a flag, ``DEBUG`` can be set ``True`` or ``False``.
+If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integrity checks.
+This looks at what those extra integrity checks cost.
+
+.. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
+   :widths: 15 15 15 30 15 15 35
+   :header-rows: 1
+
+   * - Tracing
+     - DEBUG
+     - Builtins
+     - Types
+     - GC
+     - Relative Timing
+     - Notes
+   * - No
+     - False
+     - N/A
+     - N/A
+     - N/A
+     - 1x
+     - Baseline execution.
+   * - No
+     - True
+     - N/A
+     - N/A
+     - N/A
+     - 1.003x
+     -
+   * - Yes
+     - True
+     - No
+     - All
+     - Yes
+     - 1.651x
+     -
+   * - Yes
+     - True
+     - Yes
+     - All
+     - Yes
+     - 1.125x
+     -
+   * - Yes
+     - True
+     - No
+     - ``['LASSection',]``
+     - Yes
+     - 1.275x
+     -
+   * - Yes
+     - True
+     - No
+     - ``['LASSection',]``
+     - No
+     - 1.414x
+     -
+
+Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.

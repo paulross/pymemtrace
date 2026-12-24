@@ -24,7 +24,7 @@ A value 0 means every event is logged.
      - 119x
 
 This is very invasive if every C function call and return is required.
-See :ref:`tech_notes-cpymemtrace_perf_profiling_performance` for a
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling_performance` for a
 comparison with a "real world" application.
 
 
@@ -46,7 +46,7 @@ This takes the same parameters as ``cPyMemTrace.Profile``.
      - 27.2x
 
 This is less invasive than using ``cPyMemTrace.Profile``.
-See :ref:`tech_notes-cpymemtrace_perf_tracing_performance` for a
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing_performance` for a
 comparison with a "real world" application.
 
 
