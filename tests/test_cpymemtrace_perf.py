@@ -605,7 +605,7 @@ def test_reference_tracing_performance_multi_threaded(
 
 def main():
     print('START')
-    MULTI_THREADED_TESTS = False
+    MULTI_THREADED_TESTS = True
 
     print('BASELINE')
     # Baseline performance, single threaded, no reference tracing.
