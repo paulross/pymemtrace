@@ -269,9 +269,10 @@ The linked list looks like this:
 
 Note:
 
-- The linked list is latest-first so for thread 922441 ``profiler_3`` is writing to ``node[0]``,
+- The linked list is latest-first so for thread 441 ``profiler_3`` is writing to ``node[0]``,
   ``profiler_2`` is writing to ``node[4]``, ``profiler_1`` is writing to ``node[10]``
   ``profiler_0`` is writing to ``node[15]``.
+  Similarly for threads 442, 443 and 444.
 - Each thread is writing to the first node in the list with the corresponding thread ID.
 - Each node is writing to a separate file.
 

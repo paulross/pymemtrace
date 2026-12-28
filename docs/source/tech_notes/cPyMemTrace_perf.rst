@@ -337,7 +337,7 @@ This looks at what those extra integrity checks cost.
      - Builtins
      - Types
      - GC
-     - Relative Timing
+     - Difference %
      - Notes
    * - No
      - False
@@ -351,38 +351,38 @@ This looks at what those extra integrity checks cost.
      - N/A
      - N/A
      - N/A
-     - 1.003x
+     - +0.3%
      -
    * - Yes
      - True
      - No
      - All
      - Yes
-     - 1.651x
+     - +65.1%
      -
    * - Yes
      - True
      - Yes
      - All
      - Yes
-     - 1.125x
+     - +12.5%
      -
    * - Yes
      - True
      - No
      - ``['LASSection',]``
      - Yes
-     - 1.275x
+     - +27.5%
      -
    * - Yes
      - True
      - No
      - ``['LASSection',]``
      - No
-     - 1.414x
+     - +41.4%
      -
 
-Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.
+Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is fairly small.
 
 
 .. _tech_notes-cpymemtrace_perf_multithreaded_application:
@@ -413,7 +413,7 @@ like this:
 
 This exercises multiple builtins and objects from the standard library.
 
-The test code creates multiple values of a ``StringAndTime``, pushes them ont a list and then
+This test code creates multiple values of a ``StringAndTime``, pushes them ont a list and then
 pops them all off.
 For example:
 
@@ -430,8 +430,8 @@ For example:
         while object_list:
             value = object_list.pop()
 
-The this can be invoked under the watchful eye of a Profiler/Tracer/Reference Tracer,
-in this case a Profiler:
+This can be invoked under the watchful eye of a Profiler/Tracer/Reference Tracer,
+in this case a Profiler (``cPyMemTrace.Profile``):
 
 .. code-block:: python
 
@@ -453,33 +453,6 @@ in this case a Profiler:
 
 This would be the *baseline* test running in the ``MainThread``.
 
-For multiple threads the test looks like this:
-
-.. code-block:: python
-
-    def test_profiling_performance_multi_threaded(d_rss_trigger, num_threads):
-        threads = []
-        for i in range(num_threads):
-            args= (d_rss_trigger, f'Thread-{chr(i + 65)}', 64, 1 << 16, 1 << 16,)
-            threads.append(
-                threading.Thread(target=profile_to_temporary_file, args=args,),
-            ),
-        time_start = time.perf_counter()
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
-        time_exec = time.perf_counter() - time_start
-        print('Profile (multi thread):'
-            f' num_threads: {num_threads:2d}'
-            f' Time: {time_exec:10.6f} (s)'
-        )
-
-This test creates and destroys 64 of these objects with a ``size`` of 65536.
-This is called with the pair ``(num_threads, count)`` in the sequence
-``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of total work is done for each test.
-The threads share the work so with, say 32 threads each thread creates and destroys two ``StringAndTime`` objects.
-
 The Cost of Mutex Locks
 -----------------------
 
@@ -487,8 +460,7 @@ Every time a thread needs to write to a log file it needs to obtain a lock to pr
 relevant linked list from being edited by another thread.
 Of course if your application is single threaded, or only one thread is writing Profile/Trace/Reference Tracing
 data, these locks are an unneeded cost.
-This looks at the performance difference between code with and without the locks for Profile/Trace/Reference Tracing
-with different tracing parameters.
+This looks at the cost of those locks.
 
 The table shows:
 
@@ -506,8 +478,8 @@ The table shows:
 
 * Reference Tracing. This logs the allocation and de-allocation of Python objects:
 
+  * ``include_builtins=False`` (the default) which ignores builtin objects.
   * ``include_builtins=True`` which logs all objects including builtin objects such as ``int``, ``list`` and so on.
-  * ``include_builtins=False`` which ignores builtin objects.
   * ``include_tp_names=["StringAndTime"]`` which only logs the creation and destruction of those types.
     This includes a Garbage Collection sweep.
   * ``include_tp_names=["StringAndTime"]`` no GC which does not include a Garbage Collection sweep.
@@ -543,14 +515,14 @@ when using locks:
      - 17.1
      - 18.3
      - +6.6%
-   * - RefTrace, ``include_builtins=True``
-     - 62.1
-     - 68.2
-     - +9.8%
    * - RefTrace, ``include_builtins=False``
      - 0.74
      - 0.689
      - -6.8%
+   * - RefTrace, ``include_builtins=True``
+     - 62.1
+     - 68.2
+     - +9.8%
    * - RefTrace, ``include_tp_names=["StringAndTime"]``
      - 0.663
      - 0.686
@@ -565,419 +537,15 @@ It would be possible to make the locks compilation specific fo using ``pymemtrac
 faster for single threaded applications, but more dangerous if used multithreaded.
 The cost of locks seems acceptable.
 
-
-
-TODO: Reorganise this.
-
 Single Threaded Performance
 --------------------------------------
+
+Here is the performance of the test when running in a single thread, so without thread contention.
 
 .. _tech_notes-cpymemtrace_perf_singlehreaded_profiling:
 
 Profiling
 ^^^^^^^^^^^^^^^^^^^^^^^
-
-.. _tech_notes-cpymemtrace_perf_singlethreaded_tracing:
-
-Tracing
-^^^^^^^^^^^^^^^^^^^^^^^
-
-.. _tech_notes-cpymemtrace_perf_singlethreaded_reference_tracing:
-
-Reference Tracing
-^^^^^^^^^^^^^^^^^^^^^^^
-
-TODO: This is reference tracing, include Profile and Trace data
-TODO:
-
-Here are the results of tracing with a single thread (without using the threading library):
-
-.. list-table:: **Ref Tracing Single Threaded Performance**
-   :widths: 30 15 15 15 15 50
-   :header-rows: 1
-
-   * - Setup
-     - Time (s)
-     - Time Rel.
-     - Log Size
-     - Log Lines
-     - Notes
-   * - No Tracing
-     - 0.618
-     - 1x
-     - 0
-     - 0
-     - Baseline execution.
-   * - Reference Tracing, no builtins
-     - 0.799
-     - 1.29x
-     - 117kB
-     - 519
-     - Default.
-   * - Reference Tracing, inc. builtins
-     - 69.9
-     - 113x
-     - 2.3GB
-     - 8m
-     - ``include_builtins=True``
-   * - Reference Tracing, one type
-     - 0.735
-     - 1.19x
-     - 47kB
-     - 261
-     - ``include_tp_names=['StringAndTime']``
-   * - Reference Tracing, one type, no GC
-     - 0.819
-     - 1.33x
-     - 47kB
-     - 261
-     - ``include_tp_names=['StringAndTime'], gc_collect_on_exit=-1``
-
-Conclusions:
-
-- Reference Tracing builtins is very expensive and the log file is huge.
-- Reference Tracing ignoring builtins imposes only a small overhead.
-- Reference Tracing specified types makes a small improvement in the runtime and a much more focussed log.
-- Reference Tracing Using GC does not add significant cost.
-
-
-.. _tech_notes-cpymemtrace_perf_multithreaded_performance:
-
-Multi-Threaded Performance
-------------------------------
-
-Each tracing technique imposes a cost.
-Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
-
-
-Multithreaded Profiling
-^^^^^^^^^^^^^^^^^^^^^^^
-
-Firstly using ``cPyMemTrace.Profile`` which reports total memory
-usage for every function call/return for both C and Python sections.
-This is more suitable for logging C code, for example Python’s C extensions.
-This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
-The value -1 means that an event is only logged when the RSS changes by one page,
-usually 4096 bytes.
-A value 0 means every event is logged.
-
-.. list-table:: **Profiling Cost**
-   :widths: 60 30
-   :header-rows: 1
-
-   * - Test
-     - Relative Cost
-   * - ``d_rss_trigger=-1``
-     - 25.6x
-   * - ``d_rss_trigger=0``
-     - 119x
-
-This is very invasive as every C function call and return is reported.
-See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
-comparison with a "real world" application.
-
-
-Multithreaded Tracing
-^^^^^^^^^^^^^^^^^^^^^^^
-
-Here are the results using ``cPyMemTrace.Trace``
-that reports total memory usage
-for every function call/return/line for Python sections.
-This is more suitable for logging pure Python code.
-This takes the same parameters as ``cPyMemTrace.Profile``.
-
-.. list-table:: **Tracing Cost**
-   :widths: 60 30
-   :header-rows: 1
-
-   * - Test
-     - Relative Cost
-   * - ``d_rss_trigger=-1``
-     - 7.63x
-   * - ``d_rss_trigger=0``
-     - 27.2x
-
-This is less invasive than using ``cPyMemTrace.Profile``.
-See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
-comparison with a "real world" application.
-
-
-Multithreaded Reference Tracing
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Reference Tracing logs every allocation of an Python object.
-
-
-.. list-table:: **Reference Tracing Cost**
-   :widths: 60 30
-   :header-rows: 1
-
-   * - Test
-     - Relative Cost
-   * - No Builtins
-     - 1.23x
-   * - With Builtins
-     - 96.5x
-   * - ``['StringAndTime',]``
-     - 1.17x
-   * - ``['StringAndTime',]``, No GC
-     - 1.18x
-
-TODO:
-
-.. list-table:: **Baseline with Threading**
-   :widths: 30 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - Difference
-     - -0.86%
-     - +0.92%
-     - +2.2%
-     - +0.64%
-     - +2.7%
-     - +1.5%
-     - -1.2%
-
-
-TODO:
-
-.. list-table:: **Profiling with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - ``d_rss_trigger=-1``
-     - +1.7%
-     - +5.5%
-     - +8.9%
-     - +18%
-     - +40%
-     - +76%
-     - +102%
-   * - ``d_rss_trigger=0``
-     - -5.1%
-     - -5.4%
-     - -2.7%
-     - +3.6%
-     - +18%
-     - +38%
-     - +90%
-
-TODO:
-
-.. list-table:: **Tracing with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - ``d_rss_trigger=-1``
-     - -1.7%
-     - +2.6%
-     - +5.9%
-     - +13%
-     - +28%
-     - +34%
-     - +27%
-   * - ``d_rss_trigger=0``
-     - +1.8%
-     - +3.5%
-     - +8.4%
-     - +13%
-     - +26%
-     - +47%
-     - +67%
-
-TODO:
-
-
-.. list-table:: **Reference Tracing with Threading**
-   :widths: 50 15 15 15 15 15 15 15
-   :header-rows: 1
-
-   * - Threads ->
-     - 1
-     - 2
-     - 4
-     - 8
-     - 16
-     - 32
-     - 64
-   * - No Builtins
-     - +0.97%
-     - -3.4%
-     - +1.6%
-     - +8.8%
-     - +23%
-     - +41%
-     - +84%
-   * - With Builtins
-     - +2.6%
-     - +4%
-     - +3.6%
-     - +5.8%
-     - +9.9%
-     - +19%
-     - +39%
-   * - ``['StringAndTime',]``
-     - +0.37%
-     - +1.7%
-     - +6.4%
-     - +12%
-     - +29%
-     - +45%
-     - +90%
-   * - ``['StringAndTime',]``, No GC
-     - -2.5%
-     - +1.6%
-     - +0.99%
-     - +0.84%
-     - +0.33%
-     - +5.1%
-     - +3.6%
-
-Process finished with exit code 0
-
-
-----------------------
-Foo
-----------------------
-
-/Users/engun/venvs/pymemtrace_3.13_debug_A/bin/python3.13 /Users/engun/Documents/workspace/pymemtrace/tests/util/test_docs.py
-
-.. list-table:: **Single Threaded Real World Application**
-   :widths: 30 15 15 15 15 30
-   :header-rows: 1
-
-   * - Test
-     - Time (s)
-     - Relative
-     - Log Size
-     - Log Lines
-     - Notes
-   * - Baseline
-     - 0.520
-     - 0x
-     - 0
-     - 0
-     -
-   * - Profile, sig. events
-     - 5.64
-     - 10.8x
-     - 55.3KiB
-     - 268
-     - ``d_rss_trigger=-1``
-   * - Profile,  all events
-     - 21.9
-     - 42.2x
-     - 909MiB
-     - 4,397,076
-     - ``d_rss_trigger=0``
-   * - Trace, sig events
-     - 7.21
-     - 13.9x
-     - 52.8KiB
-     - 256
-     - ``d_rss_trigger=-1``
-   * - Trace, all events
-     - 31.2
-     - 60x
-     - 1.41GiB
-     - 6,997,483
-     - ``d_rss_trigger=0``
-   * - Ref. Trace
-     - 6.86
-     - 13.2x
-     - 193MiB
-     - 708,468
-     - ``include_builtins=False``
-   * - Ref. Trace
-     - 34.6
-     - 66.6x
-     - 1.1GiB
-     - 4,152,294
-     - ``include_builtins=True``
-   * - Ref. Trace, single type
-     - 0.714
-     - 1.37x
-     - 7.04KiB
-     - 29
-     - ``include_tp_names=['LASSection,]``
-   * - Ref. Trace, single type, no GC
-     - 0.731
-     - 1.41x
-     - 5.92KiB
-     - 25
-     - ``include_tp_names=['LASSection,], gc_collect_on_exit=-1``
-
-.. list-table:: **Cost of Mutex Locks**
-   :widths: 60 15 15 15
-   :header-rows: 1
-
-   * - Test
-     - No Locks (s)
-     - With Locks (s)
-     - % Change
-   * - Baseline, no tracing
-     - 0.635
-     - 0.644
-     - +1.5 %
-   * - Profile, ``d_rss_trigger=-1``
-     - 16.3
-     - 16.6
-     - +1.5 %
-   * - Profile, ``d_rss_trigger=0``
-     - 71.6
-     - 73.4
-     - +2.6 %
-   * - Trace, ``d_rss_trigger=-1``
-     - 4.89
-     - 5.22
-     - +6.7 %
-   * - Trace, ``d_rss_trigger=0``
-     - 17.1
-     - 18.3
-     - +6.6 %
-   * - RefTrace, ``include_builtins=True``
-     - 62.1
-     - 68.2
-     - +9.8 %
-   * - RefTrace, ``include_builtins=False``
-     - 0.74
-     - 0.689
-     - -6.8 %
-   * - RefTrace, ``include_builtins=False, include_tp_names=["StringAndTime"]``
-     - 0.663
-     - 0.686
-     - +3.4 %
-   * - RefTrace, ``include_builtins=False, include_tp_names=["StringAndTime"]`` no GC
-     - 0.651
-     - 0.688
-     - +5.7 %
-
-Each tracing technique imposes a cost.
-Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
 
 Firstly using ``cPyMemTrace.Profile`` which reports total memory
 usage for every function call/return for both C and Python sections.
@@ -1020,6 +588,10 @@ This is very invasive as every C function call and return is reported.
 See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
 comparison with a "real world" application.
 
+.. _tech_notes-cpymemtrace_perf_singlethreaded_tracing:
+
+Tracing
+^^^^^^^^^^^^^^^^^^^^^^^
 
 Here are the results using ``cPyMemTrace.Trace``
 that reports total memory usage
@@ -1060,11 +632,15 @@ This is less invasive than using ``cPyMemTrace.Profile``.
 See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
 comparison with a "real world" application.
 
+.. _tech_notes-cpymemtrace_perf_singlethreaded_reference_tracing:
+
+Reference Tracing
+^^^^^^^^^^^^^^^^^^^^^^^
 
 Reference Tracing logs every allocation of an Python object.
+Here are the results of tracing with a single thread (without using the threading library):
 
-
-.. list-table:: **Tracing Cost, Single Threaded**
+.. list-table:: **Reference Tracing Cost, Single Threaded**
    :widths: 20 15 15 15 15 30
    :header-rows: 1
 
@@ -1105,8 +681,52 @@ Reference Tracing logs every allocation of an Python object.
      - 261
      - ``include_tp_names=['StringAndTime',], gc_collect_on_exit=-1``
 
-TODO:
+Conclusions:
 
+- Reference Tracing builtins is very expensive and the log file is huge.
+- Reference Tracing ignoring builtins imposes only a small overhead.
+- Reference Tracing specified types makes a small improvement in the runtime and a much more focussed log.
+- Reference Tracing Using GC does not add significant cost.
+
+
+.. _tech_notes-cpymemtrace_perf_multithreaded_performance:
+
+Multithreaded Performance
+------------------------------
+
+This examines the same test when running in multiple threads.
+The test looks like this using the function ``profile_to_temporary_file()`` as the target:
+
+.. code-block:: python
+
+    def test_profiling_performance_multi_threaded(d_rss_trigger, num_threads):
+        threads = []
+        for i in range(num_threads):
+            args= (d_rss_trigger, f'Thread-{chr(i + 65)}', 64, 1 << 16, 1 << 16,)
+            threads.append(
+                threading.Thread(target=profile_to_temporary_file, args=args,),
+            ),
+        time_start = time.perf_counter()
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        time_exec = time.perf_counter() - time_start
+        print('Profile (multi thread):'
+            f' num_threads: {num_threads:2d}'
+            f' Time: {time_exec:10.6f} (s)'
+        )
+
+This test creates and destroys 64 of these objects with a ``size`` of 65536.
+This is called with the pair ``(num_threads, count)`` in the sequence
+``((1, 64), (2, 32), (4, 16), ..., (64, 1))`` so that the same amount of total work is done for each test.
+The threads share the work so with, say 32 threads each thread creates and destroys two ``StringAndTime`` objects.
+
+Baseline Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This test does not do any tracing at all, merely spreads the cost across a number of threads and
+compares the execution time with the single threaded code.
 
 .. list-table:: **Baseline with Threading**
    :widths: 30 15 15 15 15 15 15 15
@@ -1129,8 +749,23 @@ TODO:
      - +1.5%
      - -1.2%
 
-TODO:
+Conclusion: Multiple threads using this test without tracing does not affect the runtime significantly.
 
+Profiling
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Firstly using ``cPyMemTrace.Profile`` which reports total memory
+usage for every function call/return for both C and Python sections.
+This is more suitable for logging C code, for example Python’s C extensions.
+This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
+The value -1 means that an event is only logged when the RSS changes by one page,
+usually 4096 bytes.
+A value 0 means every event is logged.
+This is very invasive as every C function call and return is reported.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
+comparison with a "real world" application.
+
+This table compares the execution time with the single threaded code:
 
 .. list-table:: **Profiling with Threading**
    :widths: 50 15 15 15 15 15 15 15
@@ -1151,7 +786,7 @@ TODO:
      - +18%
      - +40%
      - +76%
-     - +1e+02%
+     - +100%
    * - ``d_rss_trigger=0``
      - -5.1%
      - -5.4%
@@ -1161,8 +796,21 @@ TODO:
      - +38%
      - +90%
 
-TODO:
+Conclusion: Thread contention appears fairly linear.
 
+Tracing
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Here are the results using ``cPyMemTrace.Trace``
+that reports total memory usage
+for every function call/return/line for Python sections.
+This is more suitable for logging pure Python code.
+This takes the same parameters as ``cPyMemTrace.Profile``.
+This is less invasive than using ``cPyMemTrace.Profile``.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
+comparison with a "real world" application.
+
+This table compares the execution time with the single threaded code:
 
 .. list-table:: **Tracing with Threading**
    :widths: 50 15 15 15 15 15 15 15
@@ -1193,8 +841,14 @@ TODO:
      - +47%
      - +67%
 
-TODO:
+Conclusion: Similar to Profiling, thread contention appears fairly linear.
 
+Reference Tracing
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Reference Tracing can log every allocation of an Python object.
+
+This table compares the execution time with the single threaded code:
 
 .. list-table:: **Reference Tracing with Threading**
    :widths: 50 15 15 15 15 15 15 15
@@ -1241,4 +895,9 @@ TODO:
      - +5.1%
      - +3.6%
 
-Process finished with exit code 0
+Conclusion: Similar to Profiling and Tracing, thread contention appears fairly linear.
+
+Summary
+------------------------------
+
+The multiple threaded code in ``cPyMemTrace.c`` appears to behave well in the face of thread contention.
