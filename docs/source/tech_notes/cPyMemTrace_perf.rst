@@ -319,6 +319,71 @@ Including builtins can inccrese the executions time by 5x compared to ignoring b
 Reference tracing a single type is remarkably effective and efficient.
 The Garbage Collection run adds very little to the execution time.
 
+.. _tech_notes-cpymemtrace_perf_single_threaded_debug:
+
+The Effect of setting ``DEBUG`` on Reference Tracing
+----------------------------------------------------
+
+In ``setup.py`` a flag, ``DEBUG`` can be set ``True`` or ``False``.
+If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integrity checks.
+This looks at what those extra integrity checks cost.
+
+.. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
+   :widths: 15 15 15 30 15 15 35
+   :header-rows: 1
+
+   * - Tracing
+     - DEBUG
+     - Builtins
+     - Types
+     - GC
+     - Relative Timing
+     - Notes
+   * - No
+     - False
+     - N/A
+     - N/A
+     - N/A
+     - 1x
+     - Baseline execution.
+   * - No
+     - True
+     - N/A
+     - N/A
+     - N/A
+     - 1.003x
+     -
+   * - Yes
+     - True
+     - No
+     - All
+     - Yes
+     - 1.651x
+     -
+   * - Yes
+     - True
+     - Yes
+     - All
+     - Yes
+     - 1.125x
+     -
+   * - Yes
+     - True
+     - No
+     - ``['LASSection',]``
+     - Yes
+     - 1.275x
+     -
+   * - Yes
+     - True
+     - No
+     - ``['LASSection',]``
+     - No
+     - 1.414x
+     -
+
+Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.
+
 
 .. _tech_notes-cpymemtrace_perf_multithreaded_application:
 
@@ -795,68 +860,385 @@ TODO:
 Process finished with exit code 0
 
 
-.. _tech_notes-cpymemtrace_perf_single_threaded_debug:
+----------------------
+Foo
+----------------------
 
-----------------------------------------------------
-The Effect of setting ``DEBUG`` on Reference Tracing
-----------------------------------------------------
+/Users/engun/venvs/pymemtrace_3.13_debug_A/bin/python3.13 /Users/engun/Documents/workspace/pymemtrace/tests/util/test_docs.py
 
-In ``setup.py`` a flag, ``DEBUG`` can be set ``True`` or ``False``.
-If ``True`` then ``pymemtrace`` Reference Tracing is compiled with extra integrity checks.
-This looks at what those extra integrity checks cost.
-
-.. list-table:: **cPyMemTrace Reference Tracing DEBUG Performance**
-   :widths: 15 15 15 30 15 15 35
+.. list-table:: **Single Threaded Real World Application**
+   :widths: 30 15 15 15 15 30
    :header-rows: 1
 
-   * - Tracing
-     - DEBUG
-     - Builtins
-     - Types
-     - GC
-     - Relative Timing
+   * - Test
+     - Time (s)
+     - Relative
+     - Log Size
+     - Log Lines
      - Notes
-   * - No
-     - False
-     - N/A
-     - N/A
-     - N/A
-     - 1x
-     - Baseline execution.
-   * - No
-     - True
-     - N/A
-     - N/A
-     - N/A
-     - 1.003x
+   * - Baseline
+     - 0.520
+     - 0x
+     - 0
+     - 0
      -
-   * - Yes
-     - True
-     - No
-     - All
-     - Yes
-     - 1.651x
-     -
-   * - Yes
-     - True
-     - Yes
-     - All
-     - Yes
-     - 1.125x
-     -
-   * - Yes
-     - True
-     - No
-     - ``['LASSection',]``
-     - Yes
-     - 1.275x
-     -
-   * - Yes
-     - True
-     - No
-     - ``['LASSection',]``
-     - No
-     - 1.414x
-     -
+   * - Profile, sig. events
+     - 5.64
+     - 10.8x
+     - 55.3KiB
+     - 268
+     - ``d_rss_trigger=-1``
+   * - Profile,  all events
+     - 21.9
+     - 42.2x
+     - 909MiB
+     - 4,397,076
+     - ``d_rss_trigger=0``
+   * - Trace, sig events
+     - 7.21
+     - 13.9x
+     - 52.8KiB
+     - 256
+     - ``d_rss_trigger=-1``
+   * - Trace, all events
+     - 31.2
+     - 60x
+     - 1.41GiB
+     - 6,997,483
+     - ``d_rss_trigger=0``
+   * - Ref. Trace
+     - 6.86
+     - 13.2x
+     - 193MiB
+     - 708,468
+     - ``include_builtins=False``
+   * - Ref. Trace
+     - 34.6
+     - 66.6x
+     - 1.1GiB
+     - 4,152,294
+     - ``include_builtins=True``
+   * - Ref. Trace, single type
+     - 0.714
+     - 1.37x
+     - 7.04KiB
+     - 29
+     - ``include_tp_names=['LASSection,]``
+   * - Ref. Trace, single type, no GC
+     - 0.731
+     - 1.41x
+     - 5.92KiB
+     - 25
+     - ``include_tp_names=['LASSection,], gc_collect_on_exit=-1``
 
-Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is small.
+.. list-table:: **Cost of Mutex Locks**
+   :widths: 60 15 15 15
+   :header-rows: 1
+
+   * - Test
+     - No Locks (s)
+     - With Locks (s)
+     - % Change
+   * - Baseline, no tracing
+     - 0.635
+     - 0.644
+     - +1.5 %
+   * - Profile, ``d_rss_trigger=-1``
+     - 16.3
+     - 16.6
+     - +1.5 %
+   * - Profile, ``d_rss_trigger=0``
+     - 71.6
+     - 73.4
+     - +2.6 %
+   * - Trace, ``d_rss_trigger=-1``
+     - 4.89
+     - 5.22
+     - +6.7 %
+   * - Trace, ``d_rss_trigger=0``
+     - 17.1
+     - 18.3
+     - +6.6 %
+   * - RefTrace, ``include_builtins=True``
+     - 62.1
+     - 68.2
+     - +9.8 %
+   * - RefTrace, ``include_builtins=False``
+     - 0.74
+     - 0.689
+     - -6.8 %
+   * - RefTrace, ``include_builtins=False, include_tp_names=["StringAndTime"]``
+     - 0.663
+     - 0.686
+     - +3.4 %
+   * - RefTrace, ``include_builtins=False, include_tp_names=["StringAndTime"]`` no GC
+     - 0.651
+     - 0.688
+     - +5.7 %
+
+Each tracing technique imposes a cost.
+Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
+
+Firstly using ``cPyMemTrace.Profile`` which reports total memory
+usage for every function call/return for both C and Python sections.
+This is more suitable for logging C code, for example Python’s C extensions.
+This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
+The value -1 means that an event is only logged when the RSS changes by one page,
+usually 4096 bytes.
+A value 0 means every event is logged.
+
+.. list-table:: **Profiling Cost, Single Threaded**
+   :widths: 20 15 15 15 15 30
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Time Rel.
+     - Log Size
+     - Log Lines
+     - Notes
+   * - No tracing
+     - 0.639
+     - 1x
+     - 0
+     - 0
+     - Baseline execution
+   * - Profile sig. events
+     - 16.4
+     - 25.6x
+     - 438KiB
+     - 2,357
+     - ``d_rss_trigger=-1``
+   * - Profile all events
+     - 76.4
+     - 119x
+     - 3.28MiB
+     - 16,779,886
+     - ``d_rss_trigger=0``
+
+This is very invasive as every C function call and return is reported.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
+comparison with a "real world" application.
+
+
+Here are the results using ``cPyMemTrace.Trace``
+that reports total memory usage
+for every function call/return/line for Python sections.
+This is more suitable for logging pure Python code.
+This takes the same parameters as ``cPyMemTrace.Profile``.
+
+.. list-table:: **Tracing Cost, Single Threaded**
+   :widths: 20 15 15 15 15 30
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Time Rel.
+     - Log Size
+     - Log Lines
+     - Notes
+   * - No tracing
+     - 0.639
+     - 1x
+     - 0
+     - 0
+     - Baseline execution
+   * - Trace sig. events
+     - 4.88
+     - 7.63x
+     - 576KiB
+     - 3,048
+     - ``d_rss_trigger=-1``
+   * - Trace all events
+     - 17.4
+     - 27.2x
+     - 821MiB
+     - 4,197,317
+     - ``d_rss_trigger=0``
+
+This is less invasive than using ``cPyMemTrace.Profile``.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
+comparison with a "real world" application.
+
+
+Reference Tracing logs every allocation of an Python object.
+
+
+.. list-table:: **Tracing Cost, Single Threaded**
+   :widths: 20 15 15 15 15 30
+   :header-rows: 1
+
+   * - Test
+     - Time (s)
+     - Time Rel.
+     - Log Size
+     - Log Lines
+     - Notes
+   * - No tracing
+     - 0.639
+     - 1x
+     - 0
+     - 0
+     - Baseline execution
+   * - No builtins
+     - 0.785
+     - 1.23x
+     - 576KiB
+     - 3,048
+     - ``include_builtins=False``
+   * - With builtins
+     - 61.7
+     - 96.5x
+     - 2.14GiB
+     - 8,391,832
+     - ``include_builtins=True``
+   * - Single type
+     - 0.748
+     - 1.17x
+     - 45.5KiB
+     - 261
+     - ``include_tp_names=['StringAndTime',]``
+   * - Single type, no GC
+     - 0.755
+     - 1.18x
+     - 45.5KiB
+     - 261
+     - ``include_tp_names=['StringAndTime',], gc_collect_on_exit=-1``
+
+TODO:
+
+
+.. list-table:: **Baseline with Threading**
+   :widths: 30 15 15 15 15 15 15 15
+   :header-rows: 1
+
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - Difference
+     - -0.86%
+     - +0.92%
+     - +2.2%
+     - +0.64%
+     - +2.7%
+     - +1.5%
+     - -1.2%
+
+TODO:
+
+
+.. list-table:: **Profiling with Threading**
+   :widths: 50 15 15 15 15 15 15 15
+   :header-rows: 1
+
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - ``d_rss_trigger=-1``
+     - +1.7%
+     - +5.5%
+     - +8.9%
+     - +18%
+     - +40%
+     - +76%
+     - +1e+02%
+   * - ``d_rss_trigger=0``
+     - -5.1%
+     - -5.4%
+     - -2.7%
+     - +3.6%
+     - +18%
+     - +38%
+     - +90%
+
+TODO:
+
+
+.. list-table:: **Tracing with Threading**
+   :widths: 50 15 15 15 15 15 15 15
+   :header-rows: 1
+
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - ``d_rss_trigger=-1``
+     - -1.7%
+     - +2.6%
+     - +5.9%
+     - +13%
+     - +28%
+     - +34%
+     - +27%
+   * - ``d_rss_trigger=0``
+     - +1.8%
+     - +3.5%
+     - +8.4%
+     - +13%
+     - +26%
+     - +47%
+     - +67%
+
+TODO:
+
+
+.. list-table:: **Reference Tracing with Threading**
+   :widths: 50 15 15 15 15 15 15 15
+   :header-rows: 1
+
+   * - Threads ->
+     - 1
+     - 2
+     - 4
+     - 8
+     - 16
+     - 32
+     - 64
+   * - No builtins
+     - +0.97%
+     - -3.4%
+     - +1.6%
+     - +8.8%
+     - +23%
+     - +41%
+     - +84%
+   * - With builtins
+     - +2.6%
+     - +4%
+     - +3.6%
+     - +5.8%
+     - +9.9%
+     - +19%
+     - +39%
+   * - Single type
+     - +0.37%
+     - +1.7%
+     - +6.4%
+     - +12%
+     - +29%
+     - +45%
+     - +90%
+   * - Single type, no GC
+     - -2.5%
+     - +1.6%
+     - +0.99%
+     - +0.84%
+     - +0.33%
+     - +5.1%
+     - +3.6%
+
+Process finished with exit code 0

@@ -320,54 +320,77 @@ def list_table_as_lines(
     return ret
 
 
+# Based on:
+# Source - https://stackoverflow.com/a/1094933
+# Posted by Sridhar Ratnakumar, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-12-26, License - CC BY-SA 4.0
+#
+# Also: https://en.wikipedia.org/wiki/Binary_prefix#Specific_units_of_IEC_60027-2_A.2_and_ISO.2FIEC_80000
+def sizeof_fmt(num, suffix="B"):
+    for unit in ("", "Ki", "Mi", "Gi", "Ti", "Pi", "Ei", "Zi"):
+        if abs(num) < 1024.0:
+            # return f"{num:3.1f}{unit}{suffix}"
+            return f"{num:.3g}{unit}{suffix}"
+        num /= 1024.0
+    return f"{num:.1f}Yi{suffix}"
+
+
 def single_threaded_lastohtml_table():
     """Table based on time tdlastohtml --log-process=0 example_data/LAS/data tmp/LASTOHTML_C
     """
     table = [
         [
-            'Test', 'Time (s)', 'Relative', 'Log Size', 'Log Lines',
+            'Test', 'Time (s)', 'Relative', 'Log Size', 'Log Lines', 'Notes',
         ],
         [
-            'Baseline', '0.520', '0x', '0', '0',
+            'Baseline', '0.520', '0x', '0', '0', '',
         ],
         # Time =    5.636 log file =   56,625 lines =      268 Message: "cPyMemTrace.Profile d_rss_trigger=-1"
         [
-            'Profile ``d_rss_trigger=-1``', f'{5.636:.3g}', f'{5.636 / 0.520:.3g}x', '56K', '268',
+            'Profile, sig. events', f'{5.636:.3g}', f'{5.636 / 0.520:.3g}x',
+            sizeof_fmt(56625), '268', '``d_rss_trigger=-1``',
         ],
         # Time =   21.938 log file = 952,976,353 lines = 4,397,076 Message: "cPyMemTrace.Profile d_rss_trigger=0"
         [
-            'Profile ``d_rss_trigger=0``', f'{21.938:.3g}', f'{21.938 / 0.520:.3g}x', '952M', '4.4M',
+            'Profile,  all events', f'{21.938:.3g}', f'{21.938 / 0.520:.3g}x',
+            sizeof_fmt(952976353), '4,397,076', '``d_rss_trigger=0``',
         ],
         # Time =    7.207 log file =   54,062 lines =      256 Message: "cPyMemTrace.Trace d_rss_trigger=-1"
         [
-            'Trace ``d_rss_trigger=-1``', f'{7.207:.3g}', f'{7.207 / 0.520:.3g}x', '54K', '256',
+            'Trace, sig events', f'{7.207:.3g}', f'{7.207 / 0.520:.3g}x',
+            sizeof_fmt(54062), '256', '``d_rss_trigger=-1``',
         ],
         # Time =   31.200 log file = 1,515,309,911 lines = 6,997,483 Message: "cPyMemTrace.Trace d_rss_trigger=0"
         [
-            'Trace ``d_rss_trigger=0``', f'{31.200:.3g}', f'{31.200 / 0.520:.3g}x', '1.5G', '7M',
+            'Trace, all events', f'{31.200:.3g}', f'{31.200 / 0.520:.3g}x',
+            sizeof_fmt(1515309911), '6,997,483', '``d_rss_trigger=0``',
         ],
         # Time =    6.859 log file = 202,762,873 lines =  708,468 Message: "cPyMemTrace.ReferenceTracing include_builtins=False"
         [
-            'Ref. Trace ``include_builtins=False``', f'{6.859:.3g}', f'{6.859 / 0.520:.3g}x', '202M', '708,468',
+            'Ref. Trace', f'{6.859:.3g}', f'{6.859 / 0.520:.3g}x',
+            sizeof_fmt(202762873), '708,468', '``include_builtins=False``',
         ],
         # Time =   34.645 log file = 1,182,005,924 lines = 4,152,294 Message: "cPyMemTrace.ReferenceTracing include_builtins=True"
         [
-            'Ref. Trace ``include_builtins=True``', f'{34.645:.3g}', f'{34.645 / 0.520:.3g}x', '1.2G', '4,152,294',
+            'Ref. Trace', f'{34.645:.3g}', f'{34.645 / 0.520:.3g}x',
+            sizeof_fmt(1182005924), '4,152,294', '``include_builtins=True``',
         ],
         # Time =    0.714 log file =    7,204 lines =       29 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,]"
         [
-            "Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,]``", f'{0.714:.3g}',
-            f'{0.714 / 0.520:.3g}x', '7K', '29',
+            "Ref. Trace, single type", f'{0.714:.3g}',
+            f'{0.714 / 0.520:.3g}x',
+            sizeof_fmt(7204), '29', "``include_tp_names=['LASSection,]``",
         ],
         # Time =    0.731 log file =    6,058 lines =       25 Message: "cPyMemTrace.ReferenceTracing include_builtins=False, include_tp_names=['LASSection,] gc_collect_on_exit=-1"
         [
-            "Ref. Trace ``include_builtins=False, include_tp_names=['LASSection,], gc_collect_on_exit=-1``",
-            f'{0.731:.3g}', f'{0.731 / 0.520:.3g}x', '6K', '25',
+            "Ref. Trace, single type, no GC",
+            f'{0.731:.3g}', f'{0.731 / 0.520:.3g}x',
+            sizeof_fmt(6058), '25', "``include_tp_names=['LASSection,], gc_collect_on_exit=-1``",
         ],
     ]
     return list_table_as_lines(
         'Single Threaded Real World Application',
-        '30' + (' 15' * 4),  # + ' 30',
+        '30' + (' 15' * 4) + ' 30',
         table,
     )
 
@@ -410,7 +433,9 @@ PERFORMANCE_OF_MUTEX_LOCKS = {
     }
 }
 
+
 def get_dict_value(d, t):
+    """Given a nested dictionary return the value corresponding to a tuple of keys."""
     while len(t) > 1:
         d = d[t[0]]
         t = t[1:]
@@ -445,9 +470,10 @@ def performance_of_mutex_locks_table() -> typing.List[str]:
         table.append(row)
     return list_table_as_lines(
         'Cost of Mutex Locks',
-        '60' + (' 15' * 3) + ' 30',
+        '60' + (' 15' * 3),# + ' 30',
         table,
     )
+
 
 def baseline_data_no_threads() -> float:
     """Returns based on:
@@ -458,6 +484,7 @@ Baseline, no tracing: Time:   0.639174 (s) count 64 min_size 65536 max_size 6553
 BASELINE - DONE
 """
     return 0.639174
+
 
 def baseline_data_by_threads() -> typing.Dict[int, float]:
     """Returns based on:
@@ -482,6 +509,7 @@ BASELINE - DONE
         32: 0.648888,
         64: 0.631490,
     }
+
 
 def baseline_multithreaded_table() -> typing.List[str]:
     baseline_no_threading = baseline_data_no_threads()
@@ -508,7 +536,9 @@ def baseline_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-def profiling_data_single_thread() -> typing.Dict[str, typing.Dict[int, float]]:
+
+def profiling_data_single_thread() -> typing.Dict[
+    str, typing.Dict[int, typing.Dict[str, typing.Union[str, int, float]]]]:
     """~Returns a dict of results for a single threaded test.
     Based on:
 
@@ -520,10 +550,21 @@ PROFILING - DONE
 """
     return {
         'd_rss_trigger': {
-            -1: 16.367920,
-            0: 76.350907,
+            -1: {
+                'title': 'Profile sig. events',
+                'time': 16.367920,
+                'log_size': 448699,
+                'log_lines': 2357,
+            },
+            0: {
+                'title': 'Profile all events',
+                'time': 76.350907,
+                'log_size': 3439862,
+                'log_lines': 16779886,
+            },
         }
     }
+
 
 def profiling_data_by_threads() -> typing.Dict[str, typing.Dict[int, typing.Dict[int, float]]]:
     """Based on:
@@ -569,23 +610,31 @@ PROFILING - DONE
         }
     }
 
+
 def profiling_baseline_table() -> typing.List[str]:
     baseline_value = baseline_data_no_threads()
-    profiling_no_threading = profiling_data_single_thread()
     table = [
-        ['Test', 'Relative Cost']
+        ['Test', 'Time (s)', 'Time Rel.', 'Log Size', 'Log Lines', 'Notes', ],
+        ['No tracing', f'{baseline_value:.3g}', '1x', '0', '0', 'Baseline execution', ]
     ]
+    profiling_no_threading = profiling_data_single_thread()
     for d_rss_trigger in (-1, 0):
-        row = [f'``d_rss_trigger={d_rss_trigger}``']
-        value = profiling_no_threading['d_rss_trigger'][d_rss_trigger]
-        value /= baseline_value
-        row.append(f'{value:.3g}x')
+        value = profiling_no_threading['d_rss_trigger'][d_rss_trigger]['time']
+        row = [
+            profiling_no_threading['d_rss_trigger'][d_rss_trigger]['title'],
+            f'{value:.3g}',
+            f'{value / baseline_value:.3g}x',
+            f"{sizeof_fmt(profiling_no_threading['d_rss_trigger'][d_rss_trigger]['log_size'])}",
+            f"{profiling_no_threading['d_rss_trigger'][d_rss_trigger]['log_lines']:,d}",
+            f'``d_rss_trigger={d_rss_trigger}``',
+        ]
         table.append(row)
     return list_table_as_lines(
-        'Profiling Cost',
-        '60' + ' 30',
+        'Profiling Cost, Single Threaded',
+        '20' + (' 15' * 4) + ' 30',
         table,
     )
+
 
 def profiling_multithreaded_table() -> typing.List[str]:
     profiling_no_threading = profiling_data_single_thread()
@@ -597,7 +646,7 @@ def profiling_multithreaded_table() -> typing.List[str]:
         row = [f'``d_rss_trigger={d_rss_trigger}``']
         for num_threads in sorted(profiling_with_threading['d_rss_trigger'][d_rss_trigger].keys()):
             value = profiling_with_threading["d_rss_trigger"][d_rss_trigger][num_threads]
-            value /= profiling_no_threading["d_rss_trigger"][d_rss_trigger]
+            value /= profiling_no_threading["d_rss_trigger"][d_rss_trigger]['time']
             # row.append(
             #     f'{value:.3g}x'
             # )
@@ -610,7 +659,8 @@ def profiling_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-def tracing_data_single_thread() -> typing.Dict[str, typing.Dict[int, float]]:
+
+def tracing_data_single_thread() -> typing.Dict[str, typing.Dict[int, typing.Dict[str, typing.Union[str, int, float]]]]:
     """~Returns a dict of results for a single threaded test.
     Based on:
 
@@ -622,10 +672,21 @@ TRACING - DONE
 """
     return {
         'd_rss_trigger': {
-            -1: 4.877043,
-            0: 17.403005,
+            -1: {
+                'title': 'Trace sig. events',
+                'time': 4.877043,
+                'log_size': 589519,
+                'log_lines': 3048,
+            },
+            0: {
+                'title': 'Trace all events',
+                'time': 17.403005,
+                'log_size': 860435619,
+                'log_lines': 4197317,
+            },
         }
     }
+
 
 def tracing_data_by_threads() -> typing.Dict[str, typing.Dict[int, typing.Dict[int, float]]]:
     """Based on:
@@ -671,23 +732,50 @@ TRACING - DONE
         }
     }
 
+
 def tracing_baseline_table() -> typing.List[str]:
     baseline_value = baseline_data_no_threads()
-    tracing_no_threading = tracing_data_single_thread()
     table = [
-        ['Test', 'Relative Cost']
+        ['Test', 'Time (s)', 'Time Rel.', 'Log Size', 'Log Lines', 'Notes', ],
+        ['No tracing', f'{baseline_value:.3g}', '1x', '0', '0', 'Baseline execution', ]
     ]
+    tracing_no_threading = tracing_data_single_thread()
     for d_rss_trigger in (-1, 0):
-        row = [f'``d_rss_trigger={d_rss_trigger}``']
-        value = tracing_no_threading['d_rss_trigger'][d_rss_trigger]
-        value /= baseline_value
-        row.append(f'{value:.3g}x')
+        value = tracing_no_threading['d_rss_trigger'][d_rss_trigger]['time']
+        row = [
+            tracing_no_threading['d_rss_trigger'][d_rss_trigger]['title'],
+            f'{value:.3g}',
+            f'{value / baseline_value:.3g}x',
+            f"{sizeof_fmt(tracing_no_threading['d_rss_trigger'][d_rss_trigger]['log_size'])}",
+            f"{tracing_no_threading['d_rss_trigger'][d_rss_trigger]['log_lines']:,d}",
+            f'``d_rss_trigger={d_rss_trigger}``',
+        ]
         table.append(row)
     return list_table_as_lines(
-        'Tracing Cost',
-        '60' + ' 30',
+        'Tracing Cost, Single Threaded',
+        '20' + (' 15' * 4) + ' 30',
         table,
     )
+
+
+# def tracing_baseline_table() -> typing.List[str]:
+#     baseline_value = baseline_data_no_threads()
+#     tracing_no_threading = tracing_data_single_thread()
+#     table = [
+#         ['Test', 'Relative Cost']
+#     ]
+#     for d_rss_trigger in (-1, 0):
+#         row = [f'``d_rss_trigger={d_rss_trigger}``']
+#         value = tracing_no_threading['d_rss_trigger'][d_rss_trigger]
+#         value /= baseline_value
+#         row.append(f'{value:.3g}x')
+#         table.append(row)
+#     return list_table_as_lines(
+#         'Tracing Cost',
+#         '60' + ' 30',
+#         table,
+#     )
+
 
 def tracing_multithreaded_table() -> typing.List[str]:
     tracing_no_threading = tracing_data_single_thread()
@@ -699,7 +787,7 @@ def tracing_multithreaded_table() -> typing.List[str]:
         row = [f'``d_rss_trigger={d_rss_trigger}``']
         for num_threads in sorted(tracing_with_threading['d_rss_trigger'][d_rss_trigger].keys()):
             value = tracing_with_threading["d_rss_trigger"][d_rss_trigger][num_threads]
-            value /= tracing_no_threading["d_rss_trigger"][d_rss_trigger]
+            value /= tracing_no_threading["d_rss_trigger"][d_rss_trigger]['time']
             # row.append(
             #     f'{value:.3g}x'
             # )
@@ -712,7 +800,8 @@ def tracing_multithreaded_table() -> typing.List[str]:
         table,
     )
 
-def reference_tracing_data_single_thread() -> typing.Dict[str, float]:
+
+def reference_tracing_data_single_thread() -> typing.Dict[str, typing.Dict[str, typing.Union[str, int, float]]]:
     """~Returns a dict of results for a single threaded test.
     Based on:
 
@@ -726,11 +815,32 @@ RefTrace: Time:   0.755158 (s) include_builtins 0 exclude_tp_names None include_
 REFERENCE TRACING - DONE
 """
     return {
-        'With Builtins': 61.689185,
-        'No Builtins': 0.784811,
-        '``[\'StringAndTime\',]``': 0.748363,
-        '``[\'StringAndTime\',]``, No GC': 0.755158
+        'With builtins': {
+            'time': 61.689185,
+            'log_size': 2299337091,
+            'log_lines': 8391832,
+            'notes': '``include_builtins=True``',
+        },
+        'No builtins': {
+            'time': 0.784811,
+            'log_size': 589519,
+            'log_lines': 3048,
+            'notes': '``include_builtins=False``',
+        },
+        'Single type': {
+            'time': 0.748363,
+            'log_size': 46637,
+            'log_lines': 261,
+            'notes': '``include_tp_names=[\'StringAndTime\',]``',
+        },
+        'Single type, no GC': {
+            'time': 0.755158,
+            'log_size': 46637,
+            'log_lines': 261,
+            'notes': '``include_tp_names=[\'StringAndTime\',], gc_collect_on_exit=-1``',
+        },
     }
+
 
 def reference_tracing_data_by_threads() -> typing.Dict[str, typing.Dict[int, float]]:
     """Based on:
@@ -772,7 +882,7 @@ RefTrace: Time:   0.782663 (s) include_builtins 0 exclude_tp_names None include_
 REFERENCE TRACING - DONE
 """
     return {
-        'With Builtins': {
+        'With builtins': {
             1: 63.314215,
             2: 64.152003,
             4: 63.940280,
@@ -781,7 +891,7 @@ REFERENCE TRACING - DONE
             32: 73.159303,
             64: 85.899043,
         },
-        'No Builtins': {
+        'No builtins': {
             1: 0.792399,
             2: 0.757757,
             4: 0.797570,
@@ -790,7 +900,7 @@ REFERENCE TRACING - DONE
             32: 1.109578,
             64: 1.442843,
         },
-        '``[\'StringAndTime\',]``': {
+        'Single type': {
             1: 0.751130,
             2: 0.761068,
             4: 0.796564,
@@ -799,7 +909,7 @@ REFERENCE TRACING - DONE
             32: 1.083589,
             64: 1.420444,
         },
-        '``[\'StringAndTime\',]``, No GC': {
+        'Single type, no GC': {
             1: 0.736126,
             2: 0.767504,
             4: 0.762610,
@@ -810,45 +920,75 @@ REFERENCE TRACING - DONE
         },
     }
 
+
 def reference_tracing_baseline_table() -> typing.List[str]:
+    # baseline_value = baseline_data_no_threads()
+    # reference_tracing_no_threading = reference_tracing_data_single_thread()
+    # table = [
+    #     ['Test', 'Relative Cost']
+    # ]
+    # for test_name in (
+    #         # 'No Tracing',
+    #         'No Builtins',
+    #         'With Builtins',
+    #         '``[\'StringAndTime\',]``',
+    #         '``[\'StringAndTime\',]``, No GC',
+    # ):
+    #     value = reference_tracing_no_threading[test_name]
+    #     value /= baseline_value
+    #     table.append([test_name, f'{value:.3g}x'])
+    # return list_table_as_lines(
+    #     'Reference Tracing Cost',
+    #     '60' + ' 30',
+    #     table,
+    # )
     baseline_value = baseline_data_no_threads()
-    reference_tracing_no_threading = reference_tracing_data_single_thread()
     table = [
-        ['Test', 'Relative Cost']
+        ['Test', 'Time (s)', 'Time Rel.', 'Log Size', 'Log Lines', 'Notes', ],
+        ['No tracing', f'{baseline_value:.3g}', '1x', '0', '0', 'Baseline execution', ]
     ]
+    tracing_no_threading = reference_tracing_data_single_thread()
     for test_name in (
             # 'No Tracing',
-            'No Builtins',
-            'With Builtins',
-            '``[\'StringAndTime\',]``',
-            '``[\'StringAndTime\',]``, No GC',
+            'No builtins',
+            'With builtins',
+            'Single type',
+            'Single type, no GC',
     ):
-        value = reference_tracing_no_threading[test_name]
-        value /= baseline_value
-        table.append([test_name, f'{value:.3g}x'])
+        value = tracing_no_threading[test_name]['time']
+        row = [
+            test_name,
+            f'{value:.3g}',
+            f'{value / baseline_value:.3g}x',
+            f"{sizeof_fmt(tracing_no_threading[test_name]['log_size'])}",
+            f"{tracing_no_threading[test_name]['log_lines']:,d}",
+            f"{tracing_no_threading[test_name]['notes']}",
+        ]
+        table.append(row)
     return list_table_as_lines(
-        'Reference Tracing Cost',
-        '60' + ' 30',
+        'Tracing Cost, Single Threaded',
+        '20' + (' 15' * 4) + ' 30',
         table,
     )
+
 
 def reference_tracing_multithreaded_table() -> typing.List[str]:
     reference_tracing_no_threading = reference_tracing_data_single_thread()
     reference_tracing_with_threading = reference_tracing_data_by_threads()
     table = [
-        ['Threads ->'] + [str(k) for k in sorted(reference_tracing_with_threading['No Builtins'].keys())],
+        ['Threads ->'] + [str(k) for k in sorted(reference_tracing_with_threading['No builtins'].keys())],
     ]
     for test_name in (
             # 'No Tracing',
-            'No Builtins',
-            'With Builtins',
-            '``[\'StringAndTime\',]``',
-            '``[\'StringAndTime\',]``, No GC',
+            'No builtins',
+            'With builtins',
+            'Single type',
+            'Single type, no GC',
     ):
         row = [test_name, ]
         for num_threads in sorted(reference_tracing_with_threading[test_name].keys()):
             value = reference_tracing_with_threading[test_name][num_threads]
-            value /= reference_tracing_no_threading[test_name]
+            value /= reference_tracing_no_threading[test_name]['time']
             # row.append(
             #     f'{value:.3g}x'
             # )
@@ -866,64 +1006,72 @@ def print_page():
     print()
     print('\n'.join(single_threaded_lastohtml_table()))
 
-#     print()
-#     print('\n'.join(performance_of_mutex_locks_table()))
-#     print()
-#     print("""Each tracing technique imposes a cost.
-# Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
-# """)
-#     print("""Firstly using ``cPyMemTrace.Profile`` which reports total memory
-# usage for every function call/return for both C and Python sections.
-# This is more suitable for logging C code, for example Python’s C extensions.
-# This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
-# The value -1 means that an event is only logged when the RSS changes by one page,
-# usually 4096 bytes.
-# A value 0 means every event is logged.
-# """)
-#     print('\n'.join(profiling_baseline_table()))
-#     print()
-#     print("""This is very invasive as every C function call and return is reported.
-# See :ref:`tech_notes-cpymemtrace_perf_profiling_performance` for a
-# comparison with a "real world" application.
-# """)
-#     print()
-#     print("""Here are the results using ``cPyMemTrace.Trace``
-# that reports total memory usage
-# for every function call/return/line for Python sections.
-# This is more suitable for logging pure Python code.
-# This takes the same parameters as ``cPyMemTrace.Profile``.
-# """)
-#     print('\n'.join(tracing_baseline_table()))
-#     print()
-#     print("""This is less invasive than using ``cPyMemTrace.Profile``.
-# See :ref:`tech_notes-cpymemtrace_perf_tracing_performance` for a
-# comparison with a "real world" application.
-# """)
-#     print()
-#     print("""Reference Tracing logs every allocation of an Python object.
-#
-# """)
-#     print('\n'.join(reference_tracing_baseline_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(baseline_multithreaded_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(profiling_multithreaded_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(tracing_multithreaded_table()))
-#     print()
-#     print("""TODO:
-# """)
-#     print()
-#     print('\n'.join(reference_tracing_multithreaded_table()))
+    print()
+    print('\n'.join(performance_of_mutex_locks_table()))
+
+    print()
+    print("""Each tracing technique imposes a cost.
+Here is a summary of those costs, with different tracing parameters compared with not tracing at all.
+""")
+    print("""Firstly using ``cPyMemTrace.Profile`` which reports total memory
+usage for every function call/return for both C and Python sections.
+This is more suitable for logging C code, for example Python’s C extensions.
+This takes a parameter ``d_rss_trigger`` which determines how when events are logged.
+The value -1 means that an event is only logged when the RSS changes by one page,
+usually 4096 bytes.
+A value 0 means every event is logged.
+""")
+    print('\n'.join(profiling_baseline_table()))
+    print()
+    print("""This is very invasive as every C function call and return is reported.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_profiling` for a
+comparison with a "real world" application.
+""")
+
+    print()
+    print("""Here are the results using ``cPyMemTrace.Trace``
+that reports total memory usage
+for every function call/return/line for Python sections.
+This is more suitable for logging pure Python code.
+This takes the same parameters as ``cPyMemTrace.Profile``.
+""")
+    print('\n'.join(tracing_baseline_table()))
+    print()
+    print("""This is less invasive than using ``cPyMemTrace.Profile``.
+See :ref:`tech_notes-cpymemtrace_perf_single_threaded_tracing` for a
+comparison with a "real world" application.
+""")
+
+    print()
+    print("""Reference Tracing logs every allocation of an Python object.
+
+""")
+    print('\n'.join(reference_tracing_baseline_table()))
+    print()
+    print("""TODO:
+""")
+
+
+    print()
+    print('\n'.join(baseline_multithreaded_table()))
+    print()
+    print("""TODO:
+""")
+
+    print()
+    print('\n'.join(profiling_multithreaded_table()))
+    print()
+    print("""TODO:
+""")
+
+    print()
+    print('\n'.join(tracing_multithreaded_table()))
+
+    print()
+    print("""TODO:
+""")
+    print()
+    print('\n'.join(reference_tracing_multithreaded_table()))
 
 
 def main() -> int:
