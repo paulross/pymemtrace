@@ -166,10 +166,6 @@ Linked List(s)
 - Every node on the linked list has the thread ID from which it was pushed.
   This has a widespread effect on node creation, getting an appropriate node
   and node deletion.
-- Each node on the linked list has a ``prev`` pointer to the previous node.
-  This is a doubly linked list and it means that an individual node
-  can be removed, not just the head node.
-  This has a modest effect on node creation and node deletion.
 - Any thread pushinging to the linked list will need to block
   (for example on ``__enter__``) then release the lock.
 - Any thread pop'ing from the linked list will need to block
@@ -195,23 +191,6 @@ Callback Functions
   earlier context managers or decorators).
   The callback function then writes to that log file and releases the lock.
 
-Other
------
-
-- Add lots of asserts to ensure data integrity.
-
-Tests
------
-
-- Create tests for each of the tracing techniques with Python threading.
-
-Performance Tests
------------------
-
-- Single threaded application compiled with and without thread support.
-  For example the TotalDepth test.
-- Multi threaded artificial test with various number of threads.
-
 .. _tech_notes-cpymemtrace_threaded_log_files:
 
 ---------------------------
@@ -235,7 +214,7 @@ Each thread has four context managers effectively like this (in practice a recur
             # ...
         # ...
 
-There are four independent threads using this code, threads 922441, 922442, 922443 and 922444.
+There are four independent threads using this code, threads 441, 442, 443 and 444.
 The linked list looks like this:
 
 .. raw:: latex

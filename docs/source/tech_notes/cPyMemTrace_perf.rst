@@ -22,9 +22,10 @@ Test Program and Data
 Two different tests were created:
 
 * A 'Real World' single threaded application.
-  This illustrates the advantages, and cost, of tracing.
+  This illustrates the advantages, and cost, of Profiling, Tracing and Reference Tracing.
 * An artificial application that creates a large number of in-memory objects.
-  This is used to evaluate the the advantages, and performance, of tracing of multithreaded applications.
+  This is used to evaluate the the advantages, and performance, of Profiling, Tracing and Reference Tracing
+  of multithreaded applications.
 
 Firstly the 'real world' application:
 
@@ -80,7 +81,7 @@ When ``d_rss_trigger=0`` then all events are reported.
 
 Here is the cost of profiling given various options:
 
-.. list-table:: **cPyMemTrace Profiling Performance**
+.. list-table:: **cPyMemTrace Profiling Single Threaded Performance**
    :widths: 30 15 15 15 15 50
    :header-rows: 1
 
@@ -388,7 +389,7 @@ Conclusion: the use of ``DEBUG`` has an effect on runtime but the effect is fair
 .. _tech_notes-cpymemtrace_perf_multithreaded_application:
 
 ---------------------------------
-A Multithreaded Application
+Multithreaded Testing
 ---------------------------------
 
 ``pymemtrace`` version 0.7+ supports multithreading applications.
@@ -438,7 +439,7 @@ in this case a Profiler (``cPyMemTrace.Profile``):
     def profile_to_temporary_file(
             d_rss_trigger, thread_name, count, min_size, max_size
     ):
-        """Tests Profiling writing creating a temporary file and a profiler and
+        """Tests creating a temporary file and a profiler and
         creating a count of StringAndTime of min_size, max_size.
         Returns the file data as a bytes object."""
         message = f'profile_to_temporary_file():'
@@ -460,9 +461,8 @@ Every time a thread needs to write to a log file it needs to obtain a lock to pr
 relevant linked list from being edited by another thread.
 Of course if your application is single threaded, or only one thread is writing Profile/Trace/Reference Tracing
 data, these locks are an unneeded cost.
-This looks at the cost of those locks.
 
-The table shows:
+This looks at the cost of those locks. The table shows:
 
 * Profiling. This logs Python and C code.
   This ignores Python line, opcode and exception events:
