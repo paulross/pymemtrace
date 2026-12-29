@@ -1307,6 +1307,8 @@ static PyMemberDef cpyProfileOrTraceObject_members[] = {
 
 // MARK: Context manager for ProfileObject
 
+/**** Context manager for c_attach_profile_function() and c_detach_profile_function() ****/
+
 /**
  * Attach a new profile wrapper to the \c static_profile_wrapper.
  *
@@ -1318,8 +1320,8 @@ static PyMemberDef cpyProfileOrTraceObject_members[] = {
  * @return The \c static_profile_wrapper or \c NULL on failure in which case an exception will have been set.
  */
 static cpyTraceFileWrapper *
-py_attach_profile_function(int d_rss_trigger, const char *message, const char *specific_filename,
-                           tThreadID thread_id) {
+c_attach_profile_function(int d_rss_trigger, const char *message, const char *specific_filename,
+                          tThreadID thread_id) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message,
                                                           specific_filename, 1, thread_id);
@@ -1332,7 +1334,7 @@ py_attach_profile_function(int d_rss_trigger, const char *message, const char *s
         PYMEMTRACE_DASSERT(!PyErr_Occurred());
         return wrapper;
     }
-    PyErr_SetString(PyExc_RuntimeError, "py_attach_profile_function(): Could not attach profile function.");
+    PyErr_SetString(PyExc_RuntimeError, "c_attach_profile_function(): Could not attach profile function.");
     return NULL;
 }
 
@@ -1353,13 +1355,13 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
     tThreadID thread_id = get_current_thread_id();
 
     if (self->py_specific_filename) {
-        self->trace_file_wrapper = py_attach_profile_function(
+        self->trace_file_wrapper = c_attach_profile_function(
                 self->d_rss_trigger, self->message,
                 PyBytes_AsString((PyObject *) self->py_specific_filename),
                 thread_id
         );
     } else {
-        self->trace_file_wrapper = py_attach_profile_function(
+        self->trace_file_wrapper = c_attach_profile_function(
                 self->d_rss_trigger, self->message, NULL, thread_id
         );
     }
@@ -1375,6 +1377,42 @@ ProfileObject_enter(cpyProfileOrTraceObject *self) {
     PYMEMTRACE_LOCK_RELEASE_LOCK;
     PYMEMTRACE_LOCK_FREE_LOCK;
     return (PyObject *) self;
+}
+
+/**
+ * Remove a Profiling trace file wrapper from the head of the profiler list and restore the previous one.
+ *
+ * NOTE: Not thread safe, caller must block.
+ *
+ * @param trace_file_wrapper The trace file wrapper to remove. The file will be marked and closed.
+ * @param thread_id The thread ID corresponding tp the trace file wrapper.
+ * @return
+ */
+static cpyTraceFileWrapper *
+c_detach_profile_function(cpyTraceFileWrapper *trace_file_wrapper, tThreadID thread_id) {
+    PYMEMTRACE_DASSERT(trace_file_wrapper);
+    // PyEval_SetProfile() will decrement the reference count that incremented by
+    // PyEval_SetProfile() on __enter__
+    PyEval_SetProfile(NULL, NULL);
+    cpyTraceFileWrapper_close_file(trace_file_wrapper);
+    /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
+     * This should **not** be decref'd here as CPython will do that on completion of a
+     * with statement. */
+    wrapper_ll_pop(&static_profile_ll, thread_id);
+
+    /* Now set the Profile of the previous one if available. */
+    trace_file_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
+    if (trace_file_wrapper) {
+        PyEval_SetProfile(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
+        /* Put a marker in the file. */
+        PYMEMTRACE_DASSERT(trace_file_wrapper->file);
+        trace_wrapper_write_message_to_log_file(
+                trace_file_wrapper,
+                "Re-attaching this profile file wrapper.",
+                1, 1
+        );
+    }
+    return trace_file_wrapper;
 }
 
 /**
@@ -1400,29 +1438,7 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
 #endif
 
     if (self->trace_file_wrapper) {
-        // PyEval_SetProfile() will decrement the reference count that incremented by
-        // PyEval_SetProfile() on __enter__
-        PyEval_SetProfile(NULL, NULL);
-        cpyTraceFileWrapper *trace_file_wrapper = (cpyTraceFileWrapper *) self->trace_file_wrapper;
-        cpyTraceFileWrapper_close_file(trace_file_wrapper);
-        /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
-         * This should **not** be decref'd here as CPython will do that on completion of a
-         * with statement. */
-        wrapper_ll_pop(&static_profile_ll, thread_id);
-
-        /* Now set the Profile of the previous one if available. */
-        trace_file_wrapper = wrapper_ll_get(static_profile_ll, thread_id);
-        if (trace_file_wrapper) {
-            PyEval_SetProfile(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
-            /* Put a marker in the file. */
-            PYMEMTRACE_DASSERT(trace_file_wrapper->file);
-            trace_wrapper_write_message_to_log_file(
-                    trace_file_wrapper,
-                    "Re-attaching this profile file wrapper.",
-                    1, 1
-            );
-        }
-
+        c_detach_profile_function(self->trace_file_wrapper, thread_id);
         PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
         PYMEMTRACE_LOCK_RELEASE_LOCK;
         PYMEMTRACE_LOCK_FREE_LOCK;
@@ -1444,6 +1460,8 @@ ProfileObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     PYMEMTRACE_LOCK_FREE_LOCK;
     return NULL;
 }
+
+/**** END: Context manager for c_attach_profile_function() and c_detach_profile_function() ****/
 
 /**
  * Simple wrapper that dispatches to the internal \c self->trace_file_wrapper.
@@ -1532,10 +1550,9 @@ static PyTypeObject cpyProfileObjectType = {
         .tp_methods = cpyProfileObject_methods,
         .tp_members = cpyProfileOrTraceObject_members,
 };
-/**** END: Context manager for attach_profile_function() and detach_profile_function() ****/
 
 // MARK: Context manager for TraceObject
-/**** Context manager for attach_trace_function() and detach_trace_function() ****/
+/**** Context manager for c_attach_trace_function() and c_detach_trace_function() ****/
 
 /**
  * Attach a new Trace wrapper to the \c static_trace_wrapper.
@@ -1548,8 +1565,8 @@ static PyTypeObject cpyProfileObjectType = {
  * @return The \c static_trace_wrapper or \c NULL on failure in which case an exception will have been set.
  */
 static cpyTraceFileWrapper *
-py_attach_trace_function(int d_rss_trigger, const char *message, const char *specific_filename,
-                         tThreadID thread_id) {
+c_attach_trace_function(int d_rss_trigger, const char *message, const char *specific_filename,
+                        tThreadID thread_id) {
     PYMEMTRACE_DASSERT(!PyErr_Occurred());
     cpyTraceFileWrapper *wrapper = new_trace_file_wrapper(d_rss_trigger, message,
                                                           specific_filename, 0, thread_id);
@@ -1562,7 +1579,7 @@ py_attach_trace_function(int d_rss_trigger, const char *message, const char *spe
         PYMEMTRACE_DASSERT(!PyErr_Occurred());
         return wrapper;
     }
-    PyErr_SetString(PyExc_RuntimeError, "py_attach_trace_function(): Could not attach profile function.");
+    PyErr_SetString(PyExc_RuntimeError, "c_attach_trace_function(): Could not attach profile function.");
     return NULL;
 }
 
@@ -1582,12 +1599,12 @@ TraceObject_enter(cpyProfileOrTraceObject *self) {
     tThreadID thread_id = get_current_thread_id();
 
     if (self->py_specific_filename) {
-        self->trace_file_wrapper = py_attach_trace_function(
+        self->trace_file_wrapper = c_attach_trace_function(
                 self->d_rss_trigger, self->message, PyBytes_AsString((PyObject *) self->py_specific_filename),
                                                                      thread_id
         );
     } else {
-        self->trace_file_wrapper = py_attach_trace_function(self->d_rss_trigger, self->message, NULL, thread_id);
+        self->trace_file_wrapper = c_attach_trace_function(self->d_rss_trigger, self->message, NULL, thread_id);
     }
     if (self->trace_file_wrapper == NULL) {
         PYMEMTRACE_DASSERT(PyErr_Occurred());
@@ -1600,6 +1617,42 @@ TraceObject_enter(cpyProfileOrTraceObject *self) {
     PYMEMTRACE_LOCK_RELEASE_LOCK;
     PYMEMTRACE_LOCK_FREE_LOCK;
     return (PyObject *) self;
+}
+
+/**
+ * Remove a Trace trace file wrapper from the head of the trace list and restore the previous one.
+ *
+ * NOTE: Not thread safe, caller must block.
+ *
+ * @param trace_file_wrapper The trace file wrapper to remove. The file will be marked and closed.
+ * @param thread_id The thread ID corresponding tp the trace file wrapper.
+ * @return
+ */
+static cpyTraceFileWrapper *
+c_detach_trace_function(cpyTraceFileWrapper *trace_file_wrapper, tThreadID thread_id) {
+    PYMEMTRACE_DASSERT(trace_file_wrapper);
+    // PyEval_SetTrace() will decrement the reference count that incremented by
+    // PyEval_SetTrace() on __enter__
+    PyEval_SetTrace(NULL, NULL);
+    cpyTraceFileWrapper_close_file(trace_file_wrapper);
+    /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
+     * This should **not** be decref'd here as CPython will do that on completion of a
+     * with statement. */
+    wrapper_ll_pop(&static_trace_ll, thread_id);
+
+    /* Now set the Trace of the previous one if available. */
+    trace_file_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
+    if (trace_file_wrapper) {
+        PyEval_SetTrace(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
+        /* Put a marker in the file. */
+        PYMEMTRACE_DASSERT(trace_file_wrapper->file);
+        trace_wrapper_write_message_to_log_file(
+                trace_file_wrapper,
+                "Re-attaching this trace file wrapper.",
+                1, 1
+        );
+    }
+    return trace_file_wrapper;
 }
 
 /**
@@ -1618,30 +1671,8 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     /* Every return must now invoke PYMEMTRACE_LOCK_RELEASE_LOCK; PYMEMTRACE_LOCK_FREE_LOCK; */
     tThreadID thread_id = get_current_thread_id();
 
-    // PyEval_SetTrace() will decrement the reference count that incremented by
-    // PyEval_SetTrace() on __enter__
-    PyEval_SetTrace(NULL, NULL);
     if (self->trace_file_wrapper) {
-        cpyTraceFileWrapper *trace_file_wrapper = (cpyTraceFileWrapper *) self->trace_file_wrapper;
-        cpyTraceFileWrapper_close_file(trace_file_wrapper);
-        /* NOTE: wrapper_ll_pop returns a cpyTraceFileWrapper *.
-         * This should **not** be decref'd here as CPython will do that on completion of a
-         * with statement. */
-        wrapper_ll_pop(&static_trace_ll, thread_id);
-
-        /* Now set the Profile of the previous one if available. */
-        trace_file_wrapper = wrapper_ll_get(static_trace_ll, thread_id);
-        if (trace_file_wrapper) {
-            PyEval_SetTrace(&trace_or_profile_function, (PyObject *) trace_file_wrapper);
-            /* Put a marker in the file. */
-            PYMEMTRACE_DASSERT(trace_file_wrapper->file);
-            trace_wrapper_write_message_to_log_file(
-                    trace_file_wrapper,
-                    "Re-attaching this trace file wrapper.",
-                    1, 1
-            );
-        }
-
+        c_detach_trace_function(self->trace_file_wrapper, thread_id);
         PYMEMTRACE_TRACE_PROFILE_OR_TRACE_REFCNT_SELF_TRACE_FILE_WRAPPER_END(self);
         PYMEMTRACE_LOCK_RELEASE_LOCK;
         PYMEMTRACE_LOCK_FREE_LOCK;
@@ -1652,6 +1683,8 @@ TraceObject_exit(cpyProfileOrTraceObject *self, PyObject *Py_UNUSED(args)) {
     PYMEMTRACE_LOCK_FREE_LOCK;
     return NULL;
 }
+
+/**** END: Context manager for c_attach_trace_function() and c_detach_trace_function() ****/
 
 /**
  * Python Trace class methods.
@@ -2065,7 +2098,7 @@ static PyMemberDef cpyReferenceTracingSimple_members[] = {
 // MARK: - cpyReferenceTracingSimple methods
 
 /**
- * De-register the existing tracer, push new data onto the linked list and register it.
+ * Register the existing tracer, push new data onto the linked list and register it.
 *
  * @warning This is not thread safe.
  *
